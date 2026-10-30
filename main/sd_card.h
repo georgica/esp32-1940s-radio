@@ -1,0 +1,41 @@
+/**
+ * @file sd_card.h
+ * @brief SD Card interface for ESP-IDF
+ */
+
+#ifndef SD_CARD_H
+#define SD_CARD_H
+
+#include <stdbool.h>
+#include "esp_err.h"
+
+/**
+ * @brief Initialize SD card with SPI interface
+ * 
+ * @return ESP_OK on success, error code otherwise
+ */
+esp_err_t sd_card_init(void);
+
+/**
+ * @brief Deinitialize SD card
+ * 
+ * @return ESP_OK on success
+ */
+esp_err_t sd_card_deinit(void);
+
+/**
+ * @brief Check if SD card is mounted
+ * 
+ * @return true if mounted, false otherwise
+ */
+bool sd_card_is_mounted(void);
+
+/**
+ * @brief Get SD card size in MB
+ * 
+ * @return Size in MB, or 0 on error
+ */
+uint64_t sd_card_get_size_mb(void);
+
+#endif // SD_CARD_H
+

@@ -1,0 +1,32 @@
+# Only the current project is tracked; old notes, the Arduino sketch and
+# local files in this folder stay out of git
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/CHANGELOG.md
+!/CMakeLists.txt
+!/sdkconfig.defaults
+!/partitions.csv
+!/dependencies.lock
+!/flash.sh
+!/ota.sh
+!/main/
+!/components/
+!/tools/
+!/docs/
+
+# Your private settings
+main/config_local.h
+
+# Build output
+build/
+managed_components/
+tools/preview/radio_preview
+*.wav
+
+# Editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

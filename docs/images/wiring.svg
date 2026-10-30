@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 800" width="900" height="800" font-family="Helvetica, Arial, sans-serif">
+  <title>40s Radio wiring</title>
+  <style>
+    .box { fill: #ffffff; stroke: #2b2b2b; stroke-width: 2; }
+    .board { fill: #1f3d2b; stroke: #142a1d; stroke-width: 2; }
+    .h { font-size: 17px; font-weight: 700; fill: #1b1b1b; }
+    .hw { font-size: 17px; font-weight: 700; fill: #ffffff; }
+    .sub { font-size: 12px; fill: #555; }
+    .subw { font-size: 12px; fill: #c9dccf; }
+    .pin { font-size: 13px; fill: #1b1b1b; }
+    .pinw { font-size: 13px; fill: #ffffff; font-family: Menlo, Consolas, monospace; }
+    .pinm { font-size: 13px; fill: #1b1b1b; font-family: Menlo, Consolas, monospace; }
+    .note { font-size: 12px; fill: #555; font-style: italic; }
+    .net { font-size: 12px; font-weight: 700; }
+    .w { fill: none; stroke-width: 3; stroke-linecap: round; }
+    .p5 { stroke: #d33a3a; } .t5 { fill: #d33a3a; }
+    .p3 { stroke: #e08a10; } .t3 { fill: #e08a10; }
+    .gnd { stroke: #2b2b2b; } .tg { fill: #2b2b2b; }
+    .i2s { stroke: #2f6fd0; }
+    .sd { stroke: #1f9a5a; }
+    .pot { stroke: #8a4fd0; }
+    .dot { stroke: #2b2b2b; stroke-width: 1.5; fill: #f4d35e; }
+  </style>
+
+  <rect x="0" y="0" width="900" height="800" rx="16" fill="#fbf8f2"/>
+  <text x="40" y="44" font-size="24" font-weight="700" fill="#1b1b1b">40s Radio wiring</text>
+  <text x="40" y="66" class="sub">Logical diagram: wire pin to pin by name. Your board's physical pin order will differ.</text>
+
+  <!-- ESP32-S3 board -->
+  <rect x="40" y="90" width="230" height="680" rx="10" class="board"/>
+  <text x="56" y="120" class="hw">ESP32-S3 dev board</text>
+  <text x="56" y="138" class="subw">16 MB flash, 8 MB PSRAM (N16R8)</text>
+  <text x="56" y="745" class="subw">Power: 5 V, 2 A into USB</text>
+  <text x="56" y="761" class="subw">or the 5V pin</text>
+
+  <!-- Board pins: label, then a dot on the edge at x=270 -->
+  <g class="pinw" text-anchor="end">
+    <text x="258" y="184">5V</text>
+    <text x="258" y="218">GND</text>
+    <text x="258" y="252">GPIO10</text>
+    <text x="258" y="286">GPIO12</text>
+    <text x="258" y="320">GPIO11</text>
+    <text x="258" y="404">3V3</text>
+    <text x="258" y="438">GND</text>
+    <text x="258" y="472">GPIO5</text>
+    <text x="258" y="506">GPIO13</text>
+    <text x="258" y="540">GPIO15</text>
+    <text x="258" y="574">GPIO16</text>
+    <text x="258" y="634">GPIO1</text>
+    <text x="258" y="714">GPIO2</text>
+  </g>
+
+  <!-- MAX98357A -->
+  <text x="540" y="138" class="h">MAX98357A <tspan class="sub" font-weight="400">I2S amplifier</tspan></text>
+  <rect x="540" y="160" width="190" height="192" rx="8" class="box"/>
+  <text x="552" y="342" class="note">SD, GAIN: leave unconnected</text>
+
+  <!-- Speaker -->
+  <path d="M800 215 h20 l26 -22 v74 l-26 -22 h-20 z" fill="#ffffff" stroke="#2b2b2b" stroke-width="2"/>
+  <text x="782" y="292" class="sub">Speaker</text>
+  <text x="782" y="307" class="sub">4–8 Ω, 3 W</text>
+  <path class="w gnd" d="M730 222 H800"/>
+  <path class="w gnd" d="M730 238 H800"/>
+  <text x="736" y="216" class="pinm" font-size="12">+</text>
+  <text x="736" y="256" class="pinm" font-size="12">−</text>
+
+  <!-- MicroSD module -->
+  <text x="540" y="374" class="h">MicroSD module <tspan class="sub" font-weight="400">3.3 V, FAT32 card</tspan></text>
+  <rect x="540" y="382" width="190" height="208" rx="8" class="box"/>
+
+  <!-- Wires: power and I2S to the amplifier -->
+  <path class="w p5" d="M270 180 H540"/>
+  <path class="w gnd" d="M270 214 H540"/>
+  <path class="w i2s" d="M270 248 H540"/>
+  <path class="w i2s" d="M270 282 H540"/>
+  <path class="w i2s" d="M270 316 H540"/>
+
+  <!-- 470 uF across the amp supply -->
+  <path class="w p5" d="M470 180 V192"/>
+  <path class="w gnd" d="M470 214 V202"/>
+  <path d="M458 192 H482 M458 202 H482" stroke="#2b2b2b" stroke-width="3"/>
+  <text x="488" y="203" class="sub">470 µF</text>
+
+  <!-- Wires: SD card -->
+  <path class="w p3" d="M270 400 H540"/>
+  <path class="w gnd" d="M270 434 H540"/>
+  <path class="w sd" d="M270 468 H540"/>
+  <path class="w sd" d="M270 502 H540"/>
+  <path class="w sd" d="M270 536 H540"/>
+  <path class="w sd" d="M270 570 H540"/>
+
+  <!-- Volume pot -->
+  <path class="w pot" d="M270 630 H620 V646"/>
+  <path d="M614 640 l6 9 l6 -9 z" fill="#8a4fd0"/>
+  <rect x="580" y="650" width="80" height="16" rx="3" fill="#ffffff" stroke="#2b2b2b" stroke-width="2"/>
+  <path class="w p3" d="M540 658 H580"/>
+  <path class="w gnd" d="M660 658 H700"/>
+  <text x="514" y="662" class="net t3">3V3</text>
+  <text x="706" y="662" class="net tg">GND</text>
+  <text x="700" y="626" class="h" font-size="15">Volume</text>
+  <text x="700" y="642" class="sub">10k linear pot</text>
+
+  <!-- Tuning pot -->
+  <path class="w pot" d="M270 710 H620 V726"/>
+  <path d="M614 720 l6 9 l6 -9 z" fill="#8a4fd0"/>
+  <rect x="580" y="730" width="80" height="16" rx="3" fill="#ffffff" stroke="#2b2b2b" stroke-width="2"/>
+  <path class="w p3" d="M540 738 H580"/>
+  <path class="w gnd" d="M660 738 H700"/>
+  <text x="514" y="742" class="net t3">3V3</text>
+  <text x="706" y="742" class="net tg">GND</text>
+  <text x="700" y="706" class="h" font-size="15">Tuning</text>
+  <text x="700" y="722" class="sub">10k linear pot</text>
+
+  <!-- Pin labels on the modules (drawn last, over the box) -->
+  <g class="pinm">
+    <text x="552" y="184">VIN</text>
+    <text x="552" y="218">GND</text>
+    <text x="552" y="252">DIN</text>
+    <text x="552" y="286">BCLK</text>
+    <text x="552" y="320">LRC</text>
+    <text x="552" y="404">3V3</text>
+    <text x="552" y="438">GND</text>
+    <text x="552" y="472">CS</text>
+    <text x="552" y="506">SCK</text>
+    <text x="552" y="540">MOSI</text>
+    <text x="552" y="574">MISO</text>
+  </g>
+  <text x="560" y="625" class="pinm" font-size="12">wiper</text>
+  <text x="560" y="705" class="pinm" font-size="12">wiper</text>
+
+  <!-- Pin dots -->
+  <g class="dot">
+    <circle cx="270" cy="180" r="4"/><circle cx="270" cy="214" r="4"/><circle cx="270" cy="248" r="4"/>
+    <circle cx="270" cy="282" r="4"/><circle cx="270" cy="316" r="4"/><circle cx="270" cy="400" r="4"/>
+    <circle cx="270" cy="434" r="4"/><circle cx="270" cy="468" r="4"/><circle cx="270" cy="502" r="4"/>
+    <circle cx="270" cy="536" r="4"/><circle cx="270" cy="570" r="4"/><circle cx="270" cy="630" r="4"/>
+    <circle cx="270" cy="710" r="4"/>
+  </g>
+
+  <!-- Legend -->
+  <g transform="translate(320 110)">
+    <path class="w p5" d="M0 0 H22"/><text x="28" y="4" class="sub">5 V</text>
+    <path class="w p3" d="M60 0 H82"/><text x="88" y="4" class="sub">3.3 V</text>
+    <path class="w gnd" d="M130 0 H152"/><text x="158" y="4" class="sub">GND</text>
+    <path class="w i2s" d="M0 20 H22"/><text x="28" y="24" class="sub">I2S audio</text>
+    <path class="w sd" d="M100 20 H122"/><text x="128" y="24" class="sub">SPI (SD card)</text>
+    <path class="w pot" d="M0 40 H22"/><text x="28" y="44" class="sub">Pot wiper (ADC)</text>
+  </g>
+</svg>

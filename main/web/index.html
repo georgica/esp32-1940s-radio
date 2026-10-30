@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#24160d">
+<title>40s Radio</title>
+<style>
+  :root {
+    --walnut: #24160d;
+    --walnut-lit: #3d2615;
+    --grain: #2e1c10;
+    --amber: #e8b25a;
+    --amber-hot: #fbe0a0;
+    --ink: #3a220e;
+    --needle: #8e2b17;
+    --bakelite: #1c120b;
+    --bakelite-rim: #4c3220;
+    --brass: #c49a58;
+    --brass-dim: #8c6c3c;
+    --phosphor: #5fe39c;
+    --paper: #eedfc0;
+    --paper-dim: #b9a07a;
+    --alarm: #f08a6c;
+    --serif: "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", Georgia, serif;
+    --deco: Futura, "Century Gothic", "Avenir Next", "URW Gothic", "Gill Sans", "Trebuchet MS", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    color: var(--paper);
+    font: 1.0625rem/1.6 var(--serif);
+    background-color: var(--walnut);
+    /* Walnut veneer: long soft grain lines */
+    background-image:
+      repeating-linear-gradient(92deg, transparent 0 14px, rgba(0,0,0,.10) 14px 15px, transparent 15px 37px, rgba(255,210,150,.03) 37px 39px),
+      repeating-linear-gradient(88deg, transparent 0 61px, rgba(0,0,0,.14) 61px 63px),
+      radial-gradient(120% 60% at 50% 0%, var(--walnut-lit), var(--walnut) 70%);
+    min-height: 100vh;
+  }
+  main { max-width: 36rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+
+  /* ---------- The cabinet ---------- */
+  /* Bookmatched walnut: the grain mirrors at the centre seam */
+  .cabinet {
+    --grain: transparent 0 9px, rgba(0,0,0,.16) 9px 10px, transparent 10px 23px, rgba(255,200,140,.05) 23px 25px, transparent 25px 41px, rgba(0,0,0,.1) 41px 43px;
+    position: relative; padding: 1.6rem 1.1rem 1.25rem;
+    border-radius: 48% 48% 1.1rem 1.1rem / 5.5rem 5.5rem 1.1rem 1.1rem;
+    background:
+      radial-gradient(70% 35% at 50% 0%, rgba(255,214,160,.17), transparent 70%),
+      repeating-linear-gradient(78deg, var(--grain)) left / 50.2% 100% no-repeat,
+      repeating-linear-gradient(102deg, var(--grain)) right / 50.2% 100% no-repeat,
+      linear-gradient(180deg, #5d381d, #3d2413 55%, #2a180c);
+    box-shadow: inset 0 2px 0 rgba(255,220,170,.2), inset 0 -.75rem 1.25rem rgba(0,0,0,.4), 0 2rem 3rem rgba(0,0,0,.55);
+  }
+  /* Maple inlay line just inside the edge */
+  .cabinet::before { content: ""; position: absolute; inset: .55rem; border-radius: 48% 48% .7rem .7rem / 5rem 5rem .7rem .7rem;
+                     border: 1px solid rgba(235,205,155,.2); pointer-events: none; }
+  .nameplate { display: table; position: relative; margin: 0 auto 1.1rem; padding: .4rem 1.2rem .45rem; border-radius: .3rem;
+               font: 500 1.1rem/1 var(--deco); letter-spacing: .16em; color: #3b2710; text-shadow: 0 1px 0 rgba(255,240,200,.55);
+               background: linear-gradient(180deg, #ecd096, #bb914f 55%, #8f6b36);
+               box-shadow: 0 0 0 1px #5a4020, 0 2px 4px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,250,225,.6); }
+
+  /* ---------- The dial: the one bright thing on the page ---------- */
+  .escutcheon { position: relative; padding: 7px; border-radius: 50% 50% 1rem 1rem / 3.2rem 3.2rem 1rem 1rem;
+                background: linear-gradient(180deg, #ecd096, #a67e41 40%, #dcb876 68%, #7b5829);
+                box-shadow: 0 3px 6px rgba(0,0,0,.6), 0 0 0 1px #3a2611; }
+  .dial {
+    position: relative; padding: 1.1rem 1.25rem 1.2rem; border-radius: 50% 50% .6rem .6rem / 2.8rem 2.8rem .6rem .6rem;
+    color: var(--ink);
+    background: radial-gradient(90% 120% at 50% 70%, var(--amber-hot), var(--amber) 55%, #b97e2f 100%);
+    box-shadow: 0 0 2.5rem rgba(232,178,90,.4), inset 0 .3rem .6rem rgba(90,45,5,.35), inset 0 -1rem 2rem rgba(120,60,10,.25);
+    transition: filter 1.2s ease;
+    animation: lamp 3.2s ease-in;           /* Pilot lamp warming up as the page opens */
+  }
+  @keyframes lamp { from { filter: brightness(.12) saturate(0); } }
+  .dial.cold { filter: saturate(.25) brightness(.55); }
+  .scale { position: relative; height: 2.6rem; margin: 0 1.1rem .9rem; border-bottom: 2px solid var(--ink); }
+  .ticks { position: absolute; inset: auto 0 0 0; height: .55rem;
+           background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10%); background-size: 100% 100%; }
+  .ticks.fine { height: .3rem; background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 2%); opacity: .6; }
+  .numerals { position: absolute; inset: .55rem -.6rem auto -.6rem; display: flex; justify-content: space-between; font: 500 .8rem/1 var(--deco); }
+  /* The needle sweeps across and settles on the station, as the set locks on */
+  .needle { position: absolute; left: 62%; top: -.4rem; bottom: -5.4rem; width: 2px; background: var(--needle);
+            box-shadow: 0 0 3px rgba(142,43,23,.6); animation: tune 2.8s .9s cubic-bezier(.25,.6,.3,1) backwards;
+            transition: left .5s ease-out; }
+  @keyframes tune { 0% { left: 2%; } 72% { left: 64.5%; } 88% { left: 61.4%; } 100% { left: 62%; } }
+  .program { position: relative; z-index: 1; min-height: 4.4rem; padding-right: 2rem; }
+  .program .title, .program .kind { display: block; text-shadow: 0 0 .5rem var(--amber-hot), 0 0 .2rem var(--amber-hot); }
+  .program .title { margin: 0; font: italic 600 1.35rem/1.25 var(--serif); overflow-wrap: anywhere; }
+  .program .kind { margin: .2rem 0 0; font: .85rem/1.3 var(--deco); opacity: .8; }
+
+  .controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; }
+  .indicator { display: flex; align-items: center; gap: .75rem; font-size: .9rem; color: var(--paper-dim); line-height: 1.3; }
+  .indicator strong { display: block; color: var(--paper); font-weight: 400; }
+
+  /* Magic-eye tuning tube: the shadow wedge closes as the signal gets stronger */
+  .eye { --open: 100deg; --glow: 1; flex: none; width: 3rem; height: 3rem; border-radius: 50%; padding: 4px;
+         background: #0d0805; box-shadow: 0 0 0 2px var(--bakelite-rim), inset 0 0 6px #000; }
+  .eye::before { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%;
+    background:
+      radial-gradient(circle, #0d0805 0 14%, transparent 15%),
+      radial-gradient(circle, transparent 55%, rgba(0,0,0,.35) 100%),
+      conic-gradient(from calc(0deg - var(--open) / 2), #07110b 0 var(--open), var(--phosphor) var(--open) 360deg);
+    opacity: var(--glow); box-shadow: 0 0 .9rem rgba(95,227,156,calc(var(--glow) * .45)); transition: all 1.2s ease;
+    animation: eye-on 1.6s 2.6s ease-out backwards; }
+  @keyframes eye-on { from { opacity: 0; box-shadow: none; } }
+  .eye.searching::before { animation: flutter 1.6s ease-in-out infinite; }
+  @keyframes flutter { 50% { opacity: calc(var(--glow) * .55); } }
+
+  /* Knurled bakelite knob; turns with the real one */
+  .knob { --turn: 0deg; flex: none; width: 3.4rem; height: 3.4rem; border-radius: 50%;
+          background: radial-gradient(circle at 35% 30%, #4a3020, var(--bakelite) 60%, transparent 61%),
+                      repeating-conic-gradient(#33211395 0 7deg, #0f0905 7deg 14deg), var(--bakelite);
+          box-shadow: 0 0 0 2px var(--bakelite-rim), 0 .3rem .6rem rgba(0,0,0,.6);
+          transform: rotate(var(--turn)); transition: transform .6s ease; position: relative; }
+  .knob::after { content: ""; position: absolute; left: calc(50% - 1.5px); top: .3rem; width: 3px; height: 1rem; border-radius: 2px; background: var(--brass); }
+  .volume { text-align: right; }
+
+  /* Push-button keys: choose what the bay below shows */
+  .keys { display: grid; grid-template-columns: repeat(4, 1fr); margin: 1.25rem .35rem 0; border-radius: .45rem .45rem 0 0; overflow: hidden;
+          box-shadow: 0 0 0 2px #24150a, 0 .25rem .4rem rgba(0,0,0,.45); }
+  .keys button { min-height: 0; padding: .7rem .2rem .75rem; border-radius: 0; font: .85rem/1.2 var(--deco); color: var(--ink);
+                 background: linear-gradient(180deg, #f3e7ca, #d6c299); border-right: 1px solid #a58b62;
+                 box-shadow: inset 0 -.4rem 0 #bba57b, inset 0 1px 0 #fffaf0; transition: transform .08s, box-shadow .08s, background .08s; }
+  .keys button:last-child { border-right: 0; }
+  .keys button:hover { box-shadow: inset 0 -.4rem 0 #bba57b, inset 0 1px 0 #fffaf0; background: linear-gradient(180deg, #f8eed6, #dccaa3); }
+  .keys button[aria-selected="true"] { transform: translateY(3px); background: linear-gradient(180deg, #d6c39d, #c4ad82);
+                                       box-shadow: inset 0 .3rem .45rem rgba(0,0,0,.28); }
+  .keys button:focus-visible { outline: 2px solid var(--amber); outline-offset: -4px; }
+
+  /* The bay: speaker cloth, or a recessed panel for the other keys */
+  .bay { margin: 0 .35rem; border-radius: 0 0 .5rem .5rem; overflow: hidden; box-shadow: 0 0 0 2px #24150a; }
+  .panel { padding: 1.1rem 1rem 1.25rem; min-height: 8rem;
+           background: repeating-linear-gradient(90deg, rgba(255,230,190,.025) 0 1px, transparent 1px 3px), linear-gradient(180deg, #1f140c, #160e08);
+           box-shadow: inset 0 .6rem 1rem rgba(0,0,0,.55); }
+  .panel > p:first-child { margin-top: 0; }
+  .panel.speaker { padding: 0; }
+
+  /* Speaker: woven cloth behind stepped fretwork */
+  .grille { position: relative; height: 8rem;
+            background:
+              repeating-linear-gradient(45deg, rgba(255,225,170,.08) 0 1px, transparent 1px 3px),
+              repeating-linear-gradient(-45deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px),
+              radial-gradient(80% 90% at 50% 40%, #93714a, #64472a);
+            box-shadow: inset 0 .5rem 1rem rgba(0,0,0,.55); }
+  .frets { position: absolute; inset: 0 6%; display: flex; justify-content: space-between; align-items: flex-end; }
+  .frets i { width: 8%; border-radius: .5rem .5rem 0 0;
+             background: linear-gradient(90deg, #2b190b, #603b20 45%, #3a2312);
+             box-shadow: .2rem 0 .4rem rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,170,.2); }
+  .frets i:nth-child(1), .frets i:nth-child(7) { height: 62%; }
+  .frets i:nth-child(2), .frets i:nth-child(6) { height: 78%; }
+  .frets i:nth-child(3), .frets i:nth-child(5) { height: 90%; }
+  .frets i:nth-child(4) { height: 100%; width: 11%; }
+  .feet { display: flex; justify-content: space-between; padding: 0 14%; }
+  .feet i { width: 3.4rem; height: .7rem; border-radius: 0 0 .6rem .6rem; background: linear-gradient(180deg, #1d1109, #0c0704); }
+
+  p { margin: .6rem 0; }
+
+  /* Folder selector: a lamp lights beside the chosen folder */
+  .folders { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin: 1rem 0 1.1rem; }
+  .folders label { cursor: pointer; }
+  .folders input { position: absolute; opacity: 0; }
+  .folders span { display: block; padding: .5rem .4rem .45rem; border-radius: .35rem; text-align: center; font: .85rem/1.25 var(--deco);
+                  color: var(--paper-dim); box-shadow: inset 0 0 0 1px rgba(196,154,88,.35); }
+  .folders span::before { content: ""; display: block; width: .55rem; height: .55rem; margin: 0 auto .35rem; border-radius: 50%;
+                          background: #3a2a1a; box-shadow: inset 0 1px 2px #000; transition: background .2s, box-shadow .2s; }
+  .folders small { display: block; margin-top: .1rem; font: .75rem var(--serif); opacity: .75; }
+  .folders input:checked + span { color: var(--paper); box-shadow: inset 0 0 0 1px var(--brass); }
+  .folders input:checked + span::before { background: var(--amber-hot); box-shadow: 0 0 .5rem var(--amber), 0 0 .15rem var(--amber-hot); }
+  .folders input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  button, .file-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .55rem 1.25rem;
+    font: 1rem/1.2 var(--deco); color: var(--paper); cursor: pointer; border: 0; border-radius: 1.4rem;
+    background: radial-gradient(120% 140% at 50% 0%, #3b281a, var(--bakelite)); box-shadow: 0 0 0 2px var(--brass-dim), 0 .2rem .4rem rgba(0,0,0,.5);
+  }
+  button:hover, .file-btn:hover { box-shadow: 0 0 0 2px var(--brass), 0 .2rem .4rem rgba(0,0,0,.5); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.quiet { background: none; box-shadow: none; padding-inline: .25rem; color: var(--paper-dim); text-decoration: underline; text-underline-offset: .2em; }
+  :focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+  .file-btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .file-btn:focus-within { outline: 2px solid var(--amber); outline-offset: 3px; }
+
+  .queue { list-style: none; margin: 1rem 0 0; padding: 0; }
+  .queue li { padding: .5rem 0; border-bottom: 1px solid rgba(196,154,88,.18); font-size: .95rem; }
+  .queue .name { overflow-wrap: anywhere; }
+  .queue .state { display: block; font-size: .85rem; color: var(--paper-dim); }
+  .queue .state.bad { color: var(--alarm); }
+  .bar { height: 4px; margin-top: .35rem; border-radius: 2px; background: rgba(196,154,88,.18); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--brass); transition: width .3s; }
+
+  .networks { list-style: none; margin: 1rem 0; padding: 0; }
+  .networks label { display: flex; align-items: center; gap: .75rem; padding: .55rem .25rem; border-bottom: 1px solid rgba(196,154,88,.18); cursor: pointer; }
+  .networks input { accent-color: var(--brass); width: 1.1rem; height: 1.1rem; }
+  .networks .name { flex: 1; overflow-wrap: anywhere; }
+  .signal { flex: none; display: inline-flex; align-items: flex-end; gap: 2px; height: .9rem; }
+  .signal i { width: 3px; background: var(--brass-dim); border-radius: 1px; }
+  .signal i.on { background: var(--phosphor); }
+  .field { display: block; margin: 1rem 0; }
+  .field span { display: block; font-size: .9rem; color: var(--paper-dim); margin-bottom: .3rem; }
+  .field input { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; font: 1rem var(--serif); color: var(--paper);
+                 background: rgba(0,0,0,.3); border: 1px solid var(--brass-dim); border-radius: .4rem; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1rem; margin-top: 1rem; }
+  .note { font-size: .9rem; color: var(--paper-dim); }
+  .bad { color: var(--alarm); }
+  code { font: .95em var(--serif); color: var(--amber-hot); }
+  [hidden] { display: none !important; }
+
+  @media (max-width: 30rem) {
+    .folders { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 26rem) {
+    .keys button { font-size: .78rem; }
+    .program .title { font-size: 1.2rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="cabinet">
+    <h1 class="nameplate">40s Radio</h1>
+
+    <div class="escutcheon">
+    <div class="dial cold" id="dial">
+      <div class="scale" aria-hidden="true">
+        <div class="numerals"><span>55</span><span>60</span><span>70</span><span>80</span><span>100</span><span>120</span><span>140</span><span>160</span></div>
+        <div class="ticks fine"></div>
+        <div class="ticks"></div>
+        <div class="needle"></div>
+      </div>
+      <div class="program" aria-live="polite">
+        <p class="title" id="title">Warming up</p>
+        <p class="kind" id="kind">&nbsp;</p>
+      </div>
+    </div>
+    </div>
+
+    <div class="controls">
+      <div class="indicator">
+        <div class="eye" id="eye" role="img" aria-label="Home WiFi signal"></div>
+        <span><strong id="eye-label">Home WiFi</strong><span id="eye-detail">Checking</span></span>
+      </div>
+      <div class="indicator volume">
+        <span><strong>Volume</strong><span id="volume">–</span></span>
+        <div class="knob" id="knob" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <div class="keys" role="tablist" aria-label="Panels">
+      <button type="button" role="tab" id="key-air" aria-controls="air" aria-selected="true">On the air</button>
+      <button type="button" role="tab" id="key-recordings" aria-controls="recordings" aria-selected="false" tabindex="-1">Recordings</button>
+      <button type="button" role="tab" id="key-wifi" aria-controls="wifi" aria-selected="false" tabindex="-1">WiFi</button>
+      <button type="button" role="tab" id="key-firmware" aria-controls="firmware" aria-selected="false" tabindex="-1">Firmware</button>
+    </div>
+
+    <div class="bay">
+      <div class="panel speaker" id="air" role="tabpanel" aria-labelledby="key-air">
+        <div class="grille" aria-hidden="true"><div class="frets"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      </div>
+
+      <section class="panel" id="recordings" role="tabpanel" aria-labelledby="key-recordings" hidden>
+        <p>Choose where they go, then pick MP3 files. New recordings join the rotation straight away.</p>
+        <div class="folders" role="radiogroup" aria-label="Folder">
+          <label><input type="radio" name="folder" value="Music" checked><span>Music<small id="n-Music">–</small></span></label>
+          <label><input type="radio" name="folder" value="Commercials"><span>Commercials<small id="n-Commercials">–</small></span></label>
+          <label><input type="radio" name="folder" value="Skits"><span>Skits<small id="n-Skits">–</small></span></label>
+          <label><input type="radio" name="folder" value="News"><span>News<small id="n-News">–</small></span></label>
+        </div>
+        <label class="file-btn">Choose MP3 files<input type="file" id="mp3s" accept=".mp3,audio/mpeg" multiple></label>
+        <p class="note bad" id="sd-missing" hidden>No SD card. Check that it's inserted; the radio keeps looking for it.</p>
+        <ul class="queue" id="queue"></ul>
+      </section>
+
+      <section class="panel" id="wifi" role="tabpanel" aria-labelledby="key-wifi" hidden>
+        <p id="wifi-status">Checking</p>
+        <div class="row">
+          <button type="button" id="scan">Find networks</button>
+          <button type="button" class="quiet" id="forget" hidden>Forget this network</button>
+        </div>
+        <form id="join" hidden>
+          <ul class="networks" id="networks"></ul>
+          <label class="field" id="other-field" hidden><span>Network name</span><input id="other-ssid" autocomplete="off" maxlength="32"></label>
+          <label class="field" id="pw-field"><span>Password</span><input id="password" type="password" autocomplete="current-password" maxlength="63"></label>
+          <div class="row">
+            <button type="submit" id="join-btn">Join network</button>
+            <span class="note">The radio only sees 2.4 GHz networks.</span>
+          </div>
+        </form>
+        <p class="note">The radio's own hotspot, <strong id="hotspot">40sRadio</strong>, stays on either way, so you can always reach it at <code id="hotspot-ip">192.168.4.1</code>.</p>
+      </section>
+
+      <section class="panel" id="firmware" role="tabpanel" aria-labelledby="key-firmware" hidden>
+        <p>Running <span id="version">–</span>.<br><span class="note">Last started by: <span id="last-restart">–</span></span></p>
+        <label class="file-btn">Install firmware file<input type="file" id="bin" accept=".bin"></label>
+        <p class="note" id="fw-status">Use <code>build/40s_radio.bin</code>. The music keeps playing while it installs. If the new firmware doesn't start properly, the radio goes back to this one by itself.</p>
+        <div class="bar" id="fw-bar" hidden><i></i></div>
+      </section>
+    </div>
+  </div>
+  <div class="feet" aria-hidden="true"><i></i><i></i></div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const KIND = { Music: "Music", Commercials: "A word from our sponsor", Skits: "Comedy", News: "The news" };
+let sdOk = true;
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ---------- On the air ----------
+async function refreshStatus() {
+  try {
+    const s = await getJSON("/status");
+    sdOk = s.sd;
+    $("dial").classList.toggle("cold", !s.title);
+    if (s.tuning >= 0) {
+      // The needle follows the tuning knob
+      document.querySelector(".needle").style.left = (2 + s.tuning * 96) + "%";
+    }
+    if (s.title) {
+      $("title").textContent = s.title;
+      $("kind").textContent = KIND[s.folder] || s.folder;
+    } else if (!s.on_station) {
+      $("title").textContent = "Between stations";
+      $("kind").textContent = "Turn the tuning knob to find one";
+    } else if (!s.sd) {
+      $("title").textContent = "No station";
+      $("kind").textContent = "Waiting for the SD card";
+    } else {
+      $("title").textContent = "Station break";
+      $("kind").innerHTML = "&nbsp;";
+    }
+    $("volume").textContent = s.volume + "%";
+    $("knob").style.setProperty("--turn", (s.volume * 2.7 - 135) + "deg");
+    for (const k in s.counts) {
+      const n = s.counts[k];
+      $("n-" + k).textContent = n === 1 ? "1 recording" : n + " recordings";
+    }
+    $("sd-missing").hidden = s.sd;
+  } catch (e) {
+    $("dial").classList.add("cold");
+    $("title").textContent = "Can't reach the radio";
+    $("kind").textContent = "Is this device still on its WiFi?";
+  }
+}
+
+// ---------- Home WiFi ----------
+let wifi = null;
+function quoted(s) { return "“" + s + "”"; }
+
+function showEye(state, rssi) {
+  const eye = $("eye");
+  // Strong signal closes the shadow (about -40 dBm), weak leaves it wide (-90)
+  const strength = state === "connected" ? Math.min(1, Math.max(0, (rssi + 90) / 50)) : 0;
+  eye.style.setProperty("--open", (100 - strength * 92) + "deg");
+  eye.style.setProperty("--glow", state === "connected" ? 1 : state === "none" ? .35 : .7);
+  eye.classList.toggle("searching", state === "connecting" || state === "failed" || state === "not_found");
+}
+
+async function refreshWifi() {
+  try {
+    wifi = await getJSON("/wifi");
+  } catch (e) { return; }
+  const w = wifi, name = quoted(w.ssid);
+  const msg = {
+    none: ["Not set up", "You're reaching the radio through its own hotspot. Join your home WiFi to reach it from any device in the house."],
+    connecting: ["Joining", "Joining " + name + "…"],
+    connected: ["Connected", "On " + name + ". From any device on that network, open http://" + w.hostname + " (or http://" + w.ip + ")."],
+    wrong_password: ["Wrong password", name + " didn't accept the password. Check it and join again."],
+    not_found: ["Not found", "Can't find " + name + ". Check that it's switched on, in range, and a 2.4 GHz network. The radio keeps trying."],
+    failed: ["Can't connect", "Couldn't join " + name + ". The radio keeps trying."],
+  }[w.state] || ["", ""];
+  $("eye-label").textContent = "Home WiFi";
+  $("eye-detail").textContent = msg[0];
+  if ($("join").hidden) {     // Don't talk over the network picker
+    $("wifi-status").textContent = msg[1];
+    $("wifi-status").classList.toggle("bad", w.state === "wrong_password");
+  }
+  $("forget").hidden = w.state === "none";
+  $("forget").textContent = "Forget " + name;
+  $("hotspot").textContent = w.hotspot;
+  $("hotspot-ip").textContent = w.hotspot_ip;
+  showEye(w.state, w.rssi);
+}
+
+function bars(rssi) {
+  const span = document.createElement("span");
+  span.className = "signal";
+  span.setAttribute("aria-label", rssi > -60 ? "strong signal" : rssi > -75 ? "fair signal" : "weak signal");
+  const lit = rssi > -60 ? 4 : rssi > -67 ? 3 : rssi > -75 ? 2 : 1;
+  for (let i = 1; i <= 4; i++) {
+    const b = document.createElement("i");
+    b.style.height = (i * 25) + "%";
+    if (i <= lit) b.className = "on";
+    span.appendChild(b);
+  }
+  return span;
+}
+
+function networkRow(value, label, secure, rssi) {
+  const li = document.createElement("li");
+  const l = document.createElement("label");
+  const r = document.createElement("input");
+  r.type = "radio"; r.name = "ssid"; r.value = value; r.dataset.secure = secure;
+  const n = document.createElement("span");
+  n.className = "name"; n.textContent = label;
+  l.append(r, n);
+  if (rssi !== undefined) l.appendChild(bars(rssi));
+  li.appendChild(l);
+  return li;
+}
+
+$("scan").onclick = async () => {
+  const btn = $("scan");
+  btn.disabled = true; btn.textContent = "Listening…";
+  try {
+    const nets = await getJSON("/wifi/scan");
+    const list = $("networks");
+    list.replaceChildren();
+    nets.forEach(n => list.appendChild(networkRow(n.ssid, n.ssid, n.secure, n.rssi)));
+    list.appendChild(networkRow("", "Another network (type its name)", true));
+    const current = wifi && [...list.querySelectorAll("input")].find(i => i.value === wifi.ssid);
+    (current || list.querySelector("input")).checked = true;
+    onPick();
+    $("join").hidden = false;
+    $("wifi-status").classList.remove("bad");
+    if (!nets.length) $("wifi-status").textContent = "No 2.4 GHz networks found nearby. You can still type a name.";
+  } catch (e) {
+    $("wifi-status").textContent = e.message || "Couldn't look for networks. Try again.";
+  } finally {
+    btn.disabled = false; btn.textContent = "Find networks again";
+  }
+};
+
+function onPick() {
+  const picked = document.querySelector("input[name=ssid]:checked");
+  if (!picked) return;
+  const other = picked.value === "";
+  $("other-field").hidden = !other;
+  $("pw-field").hidden = !other && picked.dataset.secure === "false";
+}
+$("networks").addEventListener("change", onPick);
+
+$("join").onsubmit = async e => {
+  e.preventDefault();
+  const picked = document.querySelector("input[name=ssid]:checked");
+  const ssid = picked && picked.value === "" ? $("other-ssid").value.trim() : picked && picked.value;
+  const password = $("pw-field").hidden ? "" : $("password").value;
+  if (!ssid) { $("wifi-status").textContent = "Choose a network, or type its name."; return; }
+  if (password && password.length < 8) { $("wifi-status").textContent = "WiFi passwords are at least 8 characters."; return; }
+  const body = new URLSearchParams({ ssid, password });
+  $("join-btn").disabled = true;
+  try {
+    const r = await fetch("/wifi/join", { method: "POST", body });
+    if (!r.ok) throw new Error(await r.text());
+    $("join").hidden = true;
+    $("password").value = "";
+    $("wifi-status").textContent = "Joining " + quoted(ssid) + "… If you're on the radio's hotspot, it may drop for a moment.";
+    showEye("connecting", 0);
+  } catch (err) {
+    $("wifi-status").textContent = err.message || "Couldn't reach the radio. Reconnect to its WiFi and try again.";
+  } finally {
+    $("join-btn").disabled = false;
+  }
+};
+
+$("forget").onclick = async () => {
+  if (!wifi || !confirm("Forget " + quoted(wifi.ssid) + "? The radio will only be reachable through its own hotspot.")) return;
+  await fetch("/wifi/forget", { method: "POST" });
+  refreshWifi();
+};
+
+// ---------- Recordings ----------
+function upload(url, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", url);
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => x.status < 300 ? resolve(x.responseText) : reject(new Error(x.responseText || "Upload failed"));
+    x.onerror = () => reject(new Error("Lost the connection to the radio"));
+    x.send(file);
+  });
+}
+
+function queueItem(name) {
+  const li = document.createElement("li");
+  li.innerHTML = '<span class="name"></span><span class="state">Waiting</span><div class="bar"><i></i></div>';
+  li.querySelector(".name").textContent = name;
+  $("queue").appendChild(li);
+  return {
+    state(text, bad) { const s = li.querySelector(".state"); s.textContent = text; s.classList.toggle("bad", !!bad); },
+    progress(f) { li.querySelector(".bar i").style.width = (f * 100) + "%"; },
+    done() { li.querySelector(".bar").remove(); },
+  };
+}
+
+$("mp3s").onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  const folder = document.querySelector("input[name=folder]:checked").value;
+  const items = files.map(f => [f, queueItem(f.name)]);
+  for (const [file, item] of items) {
+    if (!/\.mp3$/i.test(file.name)) { item.state("Not an MP3 file, skipped", true); item.done(); continue; }
+    item.state("Sending to " + folder);
+    try {
+      await upload("/upload?folder=" + encodeURIComponent(folder) + "&name=" + encodeURIComponent(file.name), file, item.progress);
+      item.state("Added to " + folder);
+    } catch (err) {
+      item.state(err.message, true);
+    }
+    item.done();
+  }
+  refreshStatus();
+};
+
+// ---------- Firmware ----------
+async function refreshInfo() {
+  try {
+    const i = await getJSON("/info");
+    $("version").textContent = i.version + (i.state === "pending" ? ", still on trial" : "");
+    $("last-restart").textContent = i.last_restart;
+    return i;
+  } catch (e) { return null; }
+}
+
+$("bin").onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  const before = $("version").textContent;
+  const status = $("fw-status"), bar = $("fw-bar");
+  status.classList.remove("bad");
+  status.textContent = "Sending " + file.name + "…";
+  bar.hidden = false;
+  try {
+    await upload("/ota", file, f => bar.firstElementChild.style.width = (f * 100) + "%");
+    status.textContent = "Installed. The radio is restarting; this page reconnects by itself.";
+    const start = Date.now();
+    while (Date.now() - start < 120000) {
+      await new Promise(r => setTimeout(r, 3000));
+      const i = await refreshInfo();
+      if (i && $("version").textContent !== before) {
+        status.textContent = "Now running " + i.version + ". It's kept once it has run for 30 seconds.";
+        break;
+      }
+    }
+  } catch (err) {
+    status.classList.add("bad");
+    status.textContent = err.message + ". The radio is still running the old firmware.";
+  }
+  bar.hidden = true;
+};
+
+// ---------- Push-button keys ----------
+const keys = [...document.querySelectorAll(".keys [role=tab]")];
+function press(key, focus) {
+  for (const k of keys) {
+    const on = k === key;
+    k.setAttribute("aria-selected", on);
+    k.tabIndex = on ? 0 : -1;
+    $(k.getAttribute("aria-controls")).hidden = !on;
+  }
+  if (focus) key.focus();
+  try { history.replaceState(null, "", key.id === "key-air" ? location.pathname : "#" + key.getAttribute("aria-controls")); } catch (e) {}
+}
+keys.forEach((k, i) => {
+  k.onclick = () => press(k);
+  k.onkeydown = e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+    if (step) { e.preventDefault(); press(keys[(i + step + keys.length) % keys.length], true); }
+    if (e.key === "Home") { e.preventDefault(); press(keys[0], true); }
+    if (e.key === "End") { e.preventDefault(); press(keys[keys.length - 1], true); }
+  };
+});
+const fromHash = keys.find(k => "#" + k.getAttribute("aria-controls") === location.hash);
+if (fromHash) {
+  press(fromHash);
+  // The browser scrolled to the panel's anchor; the cabinet belongs on screen
+  requestAnimationFrame(() => window.scrollTo(0, 0));
+}
+
+refreshStatus(); refreshWifi(); refreshInfo();
+setInterval(refreshStatus, 700);
+setInterval(refreshWifi, 4000);
+</script>
+</body>
+</html>
