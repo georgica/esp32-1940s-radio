@@ -93,6 +93,9 @@
 // each one the station can be heard
 #define TUNING_STATIONS     { 0.07f, 0.20f, 0.33f, 0.47f, 0.61f, 0.75f, 0.89f }
 #define TUNING_CAPTURE      0.035f
+// Clear spot at the centre of each station: no whistle or muffling, so the
+// knob's small reading drift doesn't make the whistle wander
+#define TUNING_CLEAR        0.012f
 // What tuning in lands on (weights, need not add up to 100)
 #define TUNE_LAND_MUSIC       60
 #define TUNE_LAND_COMMERCIAL  20
@@ -118,7 +121,7 @@
 #define RADIO_AGC_MIN_GAIN  0.5f         // -6 dB for hot recordings
 
 // Noise bed
-#define RADIO_HISS_LEVEL    0.004f       // Constant background hiss
+#define RADIO_HISS_LEVEL    0.0025f      // Constant background hiss
 #define RADIO_STATIC_LEVEL  0.12f        // Static with no station (boot, signal dips)
 #define RADIO_CRACKLE_RATE  0.5f         // Crackles per second on a good signal
 #define RADIO_CRACKLE_LEVEL 0.12f

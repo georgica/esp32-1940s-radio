@@ -55,7 +55,7 @@ void tuner_set_position(float pos) {
                  nearest_i + 1, (int)(pos * 100));
     }
     position = pos;
-    detune = nearest / TUNING_CAPTURE;
+    detune = fmaxf(nearest - TUNING_CLEAR, 0.0f) / (TUNING_CAPTURE - TUNING_CLEAR);
     audio_player_set_detune(detune);
     changed = true;
 }

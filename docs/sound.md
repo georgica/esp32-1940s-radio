@@ -60,7 +60,8 @@ wide either side):
 - **Approaching a station:** a heterodyne whistle starts high and sweeps down
   as you close in, while the station slides in thin, muffled and distorted.
 - **On the station:** the whistle drops to zero beat and the sound comes in
-  clear.
+  clear. The centre of each station (`TUNING_CLEAR` either side) is a clear
+  spot, so a knob left slightly off-centre doesn't whistle.
 - **Landing:** reaching a station's range lands part-way into something
   random: a song about 60% of the time, otherwise a commercial, news or a skit
   (`TUNE_LAND_*` weights). The station then carries on its normal schedule.
@@ -73,6 +74,7 @@ the nearest station spot moves to wherever the knob is pointing. The web page's 
 |---------|--------|
 | `TUNING_STATIONS` | Where the stations sit along the knob's travel (0..1) |
 | `TUNING_CAPTURE` | How wide each station is; larger = easier to find |
+| `TUNING_CLEAR` | The clear spot at each station's centre; raise it if the whistle wanders on a station |
 | `RADIO_WHISTLE_LEVEL` | Whistle loudness; 0 disables |
 | `RADIO_WHISTLE_MAX_HZ` | Whistle pitch at the edge of a station |
 | `TUNING_KNOB_INVERT` | Set to 1 if clockwise tunes down the dial |
