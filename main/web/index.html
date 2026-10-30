@@ -307,6 +307,8 @@
 
 <script>
 const $ = id => document.getElementById(id);
+// Marks changes as coming from this page (the radio refuses them otherwise)
+const RADIO = { "X-Radio": "1" };
 const KIND = { Music: "Music", Commercials: "A word from our sponsor", Skits: "Comedy", News: "The news" };
 let sdOk = true;
 
@@ -460,7 +462,7 @@ $("join").onsubmit = async e => {
   const body = new URLSearchParams({ ssid, password });
   $("join-btn").disabled = true;
   try {
-    const r = await fetch("/wifi/join", { method: "POST", body });
+    const r = await fetch("/wifi/join", { method: "POST", body, headers: RADIO });
     if (!r.ok) throw new Error(await r.text());
     $("join").hidden = true;
     $("password").value = "";
@@ -475,7 +477,7 @@ $("join").onsubmit = async e => {
 
 $("forget").onclick = async () => {
   if (!wifi || !confirm("Forget " + quoted(wifi.ssid) + "? The radio will only be reachable through its own hotspot.")) return;
-  await fetch("/wifi/forget", { method: "POST" });
+  await fetch("/wifi/forget", { method: "POST", headers: RADIO });
   refreshWifi();
 };
 
@@ -484,6 +486,7 @@ function upload(url, file, onProgress) {
   return new Promise((resolve, reject) => {
     const x = new XMLHttpRequest();
     x.open("POST", url);
+    x.setRequestHeader("X-Radio", "1");
     x.setRequestHeader("Content-Type", "application/octet-stream");
     x.upload.onprogress = e => e.lengthComputable && onProgress(e.loaded / e.total);
     x.onload = () => x.status < 300 ? resolve(x.responseText) : reject(new Error(x.responseText || "Upload failed"));

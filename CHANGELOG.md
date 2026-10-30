@@ -20,6 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   collections) for the News folder
 - Preview tool: --tune-sweep
 
+### Security
+- Uploads, WiFi changes and firmware updates are refused unless they carry an
+  X-Radio header and are addressed to the radio itself, so other websites
+  open in a browser can't make changes (CSRF, DNS rebinding)
+- Private settings such as the hotspot password go in main/config_local.h,
+  which git ignores
+
 ### Fixed
 - Music dropped out while files were being uploaded: the SD card is now read
   by its own task into a 128 KB read-ahead, so a busy card can't stall the

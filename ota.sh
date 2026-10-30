@@ -70,7 +70,7 @@ echo "  Running: $OLD_VERSION"
 SIZE=$(stat -c %s "$BIN")
 echo "→ Uploading $BIN ($((SIZE / 1024)) KB)..."
 if ! RESULT=$(curl -s --show-error --fail-with-body --max-time 300 \
-        -H "Content-Type: application/octet-stream" \
+        -H "Content-Type: application/octet-stream" -H "X-Radio: 1" \
         --data-binary @"$BIN" "http://$RADIO/ota"); then
     echo "✗ Upload failed: $RESULT"
     echo "  The radio is still running $OLD_VERSION."

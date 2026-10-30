@@ -46,7 +46,7 @@ unless that recording is on the air at that moment.
 
 From a computer you can also use curl:
 ```bash
-curl --data-binary @Song.mp3 "http://40sradio.local/upload?folder=Music&name=Song.mp3"
+curl --data-binary @Song.mp3 -H "X-Radio: 1" "http://40sradio.local/upload?folder=Music&name=Song.mp3"
 ```
 
 Names can be up to 120 characters and can't contain `/ \ : * ? " < > |`.
@@ -61,6 +61,20 @@ An empty card works too: add music from the web page and it starts playing.
 
 ## Security
 
-Anyone who can reach the page (on the hotspot, or on your home network) can
-add recordings and install firmware. Set your own `WIFI_PASSWORD` in `main/config_local.h`
-to change the hotspot password.
+**Other websites can't control the radio.** A web page open in a browser on
+your network could otherwise send requests to `40sradio.local` behind your
+back. The radio refuses any change (upload, WiFi, firmware) that doesn't carry
+an `X-Radio` header, which other sites can't add, or that's addressed to a
+name other than the radio's own, which stops DNS rebinding. The radio's page,
+`ota.sh` and the curl examples here send the header.
+
+**People on your network or its hotspot can.** Anyone who can reach the page
+can add recordings, change its WiFi and install firmware; there's no login.
+Keep the hotspot password private: set your own `WIFI_PASSWORD` in
+`main/config_local.h`, which git ignores.
+
+**Firmware isn't signed.** The radio checks that an update is a valid,
+uncorrupted ESP32 image, not who built it. For signed updates, enable
+ESP-IDF's app signing (`CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT`, or Secure
+Boot v2); that needs one USB flash of a new bootloader and careful keeping of
+the signing key.

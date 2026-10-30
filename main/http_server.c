@@ -92,6 +92,44 @@ static esp_err_t send_error(httpd_req_t *req, const char *status, const char *me
     return ESP_OK;      // Keep the connection; the page shows the message
 }
 
+// Requests that change something (uploads, WiFi, firmware) must come from
+// the radio's own page or tools, not from some other website open in a
+// browser on the same network:
+//  - an X-Radio header: another site can't add custom headers to a request
+//    without a CORS preflight, which this server never answers
+//  - a Host that's the radio itself (an IP address, *.local or the hostname),
+//    which stops DNS rebinding (another site's name pointed at the radio)
+static bool host_is_radio(const char *host) {
+    char h[64];
+    strlcpy(h, host, sizeof(h));
+    char *colon = strchr(h, ':');
+    if (colon) {
+        *colon = '\0';     // Drop the port
+    }
+    bool ip = h[0] != '\0';
+    for (const char *c = h; *c; c++) {
+        ip = ip && (isdigit((unsigned char)*c) || *c == '.');
+    }
+    size_t len = strlen(h);
+    return ip || strcasecmp(h, WIFI_HOSTNAME) == 0 ||
+           (len > 6 && strcasecmp(h + len - 6, ".local") == 0);
+}
+
+static esp_err_t refuse_foreign(httpd_req_t *req) {
+    char host[64] = "";
+    bool ok = httpd_req_get_hdr_value_len(req, "X-Radio") > 0 &&
+              httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host)) == ESP_OK &&
+              host_is_radio(host);
+    if (ok) {
+        return ESP_OK;
+    }
+    ESP_LOGW(TAG, "Refused %s from outside the radio's page (Host: %s)", req->uri, host);
+    httpd_resp_set_status(req, "403 Forbidden");
+    httpd_resp_set_hdr(req, "Connection", "close");
+    httpd_resp_sendstr(req, "Refused: changes must come from the radio's own page");
+    return ESP_FAIL;    // Close without reading the body
+}
+
 // Read a small form-encoded body (ssid=...&password=...)
 static int read_body(httpd_req_t *req, char *buf, size_t len) {
     if (req->content_len >= len) {
@@ -241,6 +279,9 @@ static esp_err_t info_handler(httpd_req_t *req) {
 // (the page sends it that way; so does
 //  curl --data-binary @Song.mp3 "http://40sradio.local/upload?folder=Music&name=Song.mp3")
 static esp_err_t upload_handler(httpd_req_t *req) {
+    if (refuse_foreign(req) != ESP_OK) {
+        return ESP_FAIL;
+    }
     char query[400], folder_name[24], name[MAX_NAME_LEN * 3 + 1];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         !form_field(query, "folder", folder_name, sizeof(folder_name)) ||
@@ -400,6 +441,9 @@ static esp_err_t wifi_scan_handler(httpd_req_t *req) {
 
 // POST /wifi/join  (form: ssid, password)
 static esp_err_t wifi_join_handler(httpd_req_t *req) {
+    if (refuse_foreign(req) != ESP_OK) {
+        return ESP_FAIL;
+    }
     char body[400], ssid[34], password[66];
     if (read_body(req, body, sizeof(body)) < 0 || !form_field(body, "ssid", ssid, sizeof(ssid))) {
         return send_error(req, "400 Bad Request", "Choose a network");
@@ -423,6 +467,9 @@ static esp_err_t wifi_join_handler(httpd_req_t *req) {
 
 // POST /wifi/forget
 static esp_err_t wifi_forget_handler(httpd_req_t *req) {
+    if (refuse_foreign(req) != ESP_OK) {
+        return ESP_FAIL;
+    }
     wifi_forget_home();
     return httpd_resp_sendstr(req, "Forgotten");
 }
@@ -434,6 +481,9 @@ static esp_err_t wifi_forget_handler(httpd_req_t *req) {
 // installing it, and ?test=2 only receives it (no flash writes); both reply
 // with how the audio held up.
 static esp_err_t ota_handler(httpd_req_t *req) {
+    if (refuse_foreign(req) != ESP_OK) {
+        return ESP_FAIL;
+    }
     size_t remaining = req->content_len;
     char query[32] = "", value[8] = "";
     httpd_req_get_url_query_str(req, query, sizeof(query));

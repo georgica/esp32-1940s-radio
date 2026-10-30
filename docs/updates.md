@@ -27,7 +27,7 @@ to another network while the radio reboots.
 You can also install `build/40s_radio.bin` from the web page (Firmware key,
 then "Install firmware file"), or with curl:
 ```bash
-curl --data-binary @build/40s_radio.bin -H "Content-Type: application/octet-stream" http://40sradio.local/ota
+curl --data-binary @build/40s_radio.bin -H "Content-Type: application/octet-stream" -H "X-Radio: 1" http://40sradio.local/ota
 ```
 
 ## Music during an update
@@ -40,7 +40,7 @@ each write. A typical update takes 30-45 s.
 To check this after changing audio or flash settings, run a test that writes
 the image to the spare slot without installing it:
 ```bash
-curl --data-binary @build/40s_radio.bin -H "Content-Type: application/octet-stream" \
+curl --data-binary @build/40s_radio.bin -H "Content-Type: application/octet-stream" -H "X-Radio: 1" \
      "http://40sradio.local/ota?test=1"
 # {"seconds":46.1,"audio_gaps_ms":0,"min_buffer_ms":95,"max_write_ms":110,...}
 ```
