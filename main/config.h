@@ -121,7 +121,7 @@
 #define RADIO_AGC_MIN_GAIN  0.5f         // -6 dB for hot recordings
 
 // Noise bed
-#define RADIO_HISS_LEVEL    0.0025f      // Constant background hiss
+#define RADIO_HISS_LEVEL    0.0018f      // Constant background hiss
 #define RADIO_STATIC_LEVEL  0.12f        // Static with no station (boot, signal dips)
 #define RADIO_CRACKLE_RATE  0.5f         // Crackles per second on a good signal
 #define RADIO_CRACKLE_LEVEL 0.12f
@@ -129,7 +129,7 @@
 #define RADIO_HUM_LEVEL     0.0015f      // 0 disables
 
 // Propagation fading (slow signal dips)
-#define RADIO_FADE_DEPTH    0.15f        // 0 = rock steady
+#define RADIO_FADE_DEPTH    0.10f        // 0 = rock steady
 #define RADIO_FADE_MIN_S    10.0f
 #define RADIO_FADE_MAX_S    45.0f
 

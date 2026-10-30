@@ -5,6 +5,13 @@ All notable changes to 40s Radio will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.5] - 2026-10-30
+
+### Changed
+- Less background static: hiss another 3 dB quieter (`RADIO_HISS_LEVEL`
+  0.0018), and shallower signal fades (`RADIO_FADE_DEPTH` 0.10), so the
+  static swells less during a dip
+
 ## [1.5.4] - 2026-10-30
 
 ### Changed
