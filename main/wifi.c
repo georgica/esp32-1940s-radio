@@ -225,6 +225,9 @@ esp_err_t wifi_init(void) {
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_APSTA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &ap_cfg));
     ESP_ERROR_CHECK(esp_wifi_start());      // STA_START joins the home network
+    // Power saving naps between beacons, which delays every reply by up to a
+    // second and slows uploads to a crawl; the radio runs from the mains
+    esp_wifi_set_ps(WIFI_PS_NONE);
     ESP_LOGI(TAG, "Hotspot started: SSID=%s, Password=%s", WIFI_SSID, WIFI_PASSWORD);
     if (!home_ssid[0]) {
         ESP_LOGI(TAG, "No home network saved - set one up from the web page");
