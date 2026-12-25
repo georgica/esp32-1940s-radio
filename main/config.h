@@ -53,6 +53,8 @@
 #define COMMERCIALS_FOLDER  "/sdcard/Commercials"
 #define SKITS_FOLDER        "/sdcard/Skits"
 #define NEWS_FOLDER         "/sdcard/News"
+#define CHRISTMAS_FOLDER    "/sdcard/Christmas"     // Songs for the holiday modes
+#define HALLOWEEN_FOLDER    "/sdcard/Halloween"
 
 // Playlist Configuration
 #define MAX_PLAYLIST_SIZE   500
@@ -101,6 +103,8 @@
 #define TUNE_LAND_COMMERCIAL  20
 #define TUNE_LAND_NEWS        12
 #define TUNE_LAND_SKIT        8
+// Static while the station changes over to another mode's songs
+#define MODE_CHANGE_STATIC_MS 900
 
 // ---------------------------------------------------------------------------
 // 1940s Radio Sound (see docs/sound.md; audition with tools/preview)

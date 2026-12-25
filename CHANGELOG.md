@@ -5,6 +5,22 @@ All notable changes to 40s Radio will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-12-25
+
+### Added
+- Christmas and Halloween modes, switched on the web page and remembered
+  across power cuts: the songs come from the `Christmas` or `Halloween`
+  folder, with the usual commercials, skits and news in between. Songs are
+  added under Recordings; a holiday with none yet plays the normal music
+
+### Fixed
+- A card with no music that was taken out, filled on a computer and put back
+  was never looked at again until a restart
+- Home networks with a 32-character name couldn't be joined (the last
+  character was cut off)
+- Network names and passwords with many symbols: a long password was silently
+  saved as empty, and a long name was refused
+
 ## [1.5.5] - 2026-10-30
 
 ### Changed

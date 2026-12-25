@@ -40,6 +40,24 @@ Each interval is picked at random again after every break. There is never more
 than one break between two songs. If two are due at once, news goes first and
 the other waits until after the next song.
 
+## Modes
+
+The switch on the web page chooses which songs the station plays:
+
+| Mode | Songs from |
+|------|------------|
+| Normal | `Music` |
+| Christmas | `Christmas` |
+| Halloween | `Halloween` |
+
+Commercials, skits and news come round as usual in every mode. Changing the
+mode brings a moment of static, then the station returns part-way through one
+of the new songs. The radio remembers the mode when it's switched off. It
+doesn't follow the calendar: switch it back when the holiday is over.
+
+A holiday folder with no songs plays the normal music until you add some. With
+only a few songs they repeat often, so aim for a couple of dozen.
+
 ## Power-on
 
 The radio always tunes in part-way through a song. How far it is from the next

@@ -12,6 +12,7 @@
 static const char *TAG = "TUNER";
 
 #define TUNE_IN_DETUNE      1.0f    // Inside a station's range: tune in
+#define STATIC_DETUNE       2.0f    // Far from everything: static, no whistle
 #define TUNE_OUT_DETUNE     1.25f   // Outside it (with a margin, so it doesn't flicker)
 
 // Mutable: at power-on the nearest spot moves to wherever the knob is
@@ -24,6 +25,7 @@ static volatile float position = 0.5f;
 static volatile float detune = 0.0f;
 static volatile bool on_station = !TUNING_KNOB_ENABLED;
 static bool changed = false;
+static volatile bool static_held = false;
 
 void tuner_init(void (*on_tune_in)(void), void (*on_tune_out)(void)) {
     tune_in_cb = on_tune_in;
@@ -56,7 +58,7 @@ void tuner_set_position(float pos) {
     }
     position = pos;
     detune = fmaxf(nearest - TUNING_CLEAR, 0.0f) / (TUNING_CAPTURE - TUNING_CLEAR);
-    audio_player_set_detune(detune);
+    audio_player_set_detune(static_held ? STATIC_DETUNE : detune);
     changed = true;
 }
 
@@ -78,6 +80,11 @@ void tuner_tick(int elapsed_ms) {
             tune_out_cb();
         }
     }
+}
+
+void tuner_hold_static(bool hold) {
+    static_held = hold;
+    audio_player_set_detune(hold ? STATIC_DETUNE : detune);
 }
 
 bool tuner_on_station(void) {

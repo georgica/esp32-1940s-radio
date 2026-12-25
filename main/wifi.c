@@ -98,7 +98,8 @@ static void connect_home(void) {
             .pmf_cfg = { .capable = true, .required = false },
         },
     };
-    strlcpy((char *)cfg.sta.ssid, home_ssid, sizeof(cfg.sta.ssid));
+    // A 32-character name fills the field: no room (or need) for a terminator
+    memcpy(cfg.sta.ssid, home_ssid, strnlen(home_ssid, sizeof(cfg.sta.ssid)));
     strlcpy((char *)cfg.sta.password, home_password, sizeof(cfg.sta.password));
     esp_wifi_set_config(WIFI_IF_STA, &cfg);
 

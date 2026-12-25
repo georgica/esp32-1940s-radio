@@ -27,6 +27,9 @@ whistle, onto the station, off again and back.
 - **Tunes.** Turning the tuning knob detunes the station into static, with a
   heterodyne whistle that sweeps down as you find the next one. Landing on a
   station drops you into the middle of a song, a commercial or the news.
+- **Dresses up for the holidays.** A Christmas or Halloween mode plays that
+  holiday's songs instead of the usual ones, with the same commercials,
+  skits and news. [More](docs/programming.md#modes)
 - **Has a web page.** A walnut-and-brass page shows what's on the air, adds
   MP3s to any folder without touching the SD card, joins your home WiFi and
   installs firmware. [More](docs/web-page.md)
@@ -90,7 +93,8 @@ stations on the dial) is in [`main/config.h`](main/config.h).
 ## First run
 
 1. Put MP3s on the SD card in `Music/`, `Commercials/`, `Skits/` and `News/`
-   ([docs/content.md](docs/content.md)).
+   (and, if you like, `Christmas/` and `Halloween/`;
+   [docs/content.md](docs/content.md)).
 2. Power on. After the warm-up, the station comes in.
 3. Join the radio's WiFi, **`40sRadio`** (password **`radio1940`**), and open
    http://192.168.4.1. Press the WiFi key to put the radio on your home

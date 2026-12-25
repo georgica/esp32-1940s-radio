@@ -159,7 +159,7 @@
   p { margin: .6rem 0; }
 
   /* Folder selector: a lamp lights beside the chosen folder */
-  .folders { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; margin: 1rem 0 1.1rem; }
+  .folders { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin: 1rem 0 1.1rem; }
   .folders label { cursor: pointer; }
   .folders input { position: absolute; opacity: 0; }
   .folders span { display: block; padding: .5rem .4rem .45rem; border-radius: .35rem; text-align: center; font: .85rem/1.25 var(--deco);
@@ -170,6 +170,11 @@
   .folders input:checked + span { color: var(--paper); box-shadow: inset 0 0 0 1px var(--brass); }
   .folders input:checked + span::before { background: var(--amber-hot); box-shadow: 0 0 .5rem var(--amber), 0 0 .15rem var(--amber-hot); }
   .folders input:focus-visible + span { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+  /* Mode switch on the cabinet: the same lamps, three across */
+  .modes { grid-template-columns: repeat(3, 1fr); margin: 1.1rem .35rem 0; }
+  .modes span { background: rgba(20,11,5,.45); }
+  .mode-note { margin: .6rem .35rem 0; text-align: center; }
 
   button, .file-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .55rem 1.25rem;
@@ -209,7 +214,7 @@
   [hidden] { display: none !important; }
 
   @media (max-width: 30rem) {
-    .folders { grid-template-columns: repeat(2, 1fr); }
+    .folders:not(.modes) { grid-template-columns: repeat(2, 1fr); }
   }
   @media (max-width: 26rem) {
     .keys button { font-size: .78rem; }
@@ -251,6 +256,13 @@
       </div>
     </div>
 
+    <div class="folders modes" role="radiogroup" aria-label="Mode">
+      <label><input type="radio" name="mode" value="normal"><span>Normal</span></label>
+      <label><input type="radio" name="mode" value="christmas"><span>Christmas</span></label>
+      <label><input type="radio" name="mode" value="halloween"><span>Halloween</span></label>
+    </div>
+    <p class="note mode-note" id="mode-note" role="status" hidden></p>
+
     <div class="keys" role="tablist" aria-label="Panels">
       <button type="button" role="tab" id="key-air" aria-controls="air" aria-selected="true">On the air</button>
       <button type="button" role="tab" id="key-recordings" aria-controls="recordings" aria-selected="false" tabindex="-1">Recordings</button>
@@ -270,6 +282,8 @@
           <label><input type="radio" name="folder" value="Commercials"><span>Commercials<small id="n-Commercials">–</small></span></label>
           <label><input type="radio" name="folder" value="Skits"><span>Skits<small id="n-Skits">–</small></span></label>
           <label><input type="radio" name="folder" value="News"><span>News<small id="n-News">–</small></span></label>
+          <label><input type="radio" name="folder" value="Christmas"><span>Christmas<small id="n-Christmas">–</small></span></label>
+          <label><input type="radio" name="folder" value="Halloween"><span>Halloween<small id="n-Halloween">–</small></span></label>
         </div>
         <label class="file-btn">Choose MP3 files<input type="file" id="mp3s" accept=".mp3,audio/mpeg" multiple></label>
         <p class="note bad" id="sd-missing" hidden>No SD card. Check that it's inserted; the radio keeps looking for it.</p>
@@ -309,8 +323,11 @@
 const $ = id => document.getElementById(id);
 // Marks changes as coming from this page (the radio refuses them otherwise)
 const RADIO = { "X-Radio": "1" };
-const KIND = { Music: "Music", Commercials: "A word from our sponsor", Skits: "Comedy", News: "The news" };
+const KIND = { Music: "Music", Commercials: "A word from our sponsor", Skits: "Comedy", News: "The news",
+               Christmas: "Christmas music", Halloween: "Halloween music" };
 let sdOk = true;
+let modeChanges = 0;    // On their way to the radio; the switch waits for them
+let modeError = "";
 
 async function getJSON(url) {
   const r = await fetch(url, { cache: "no-store" });
@@ -348,12 +365,39 @@ async function refreshStatus() {
       $("n-" + k).textContent = n === 1 ? "1 recording" : n + " recordings";
     }
     $("sd-missing").hidden = s.sd;
+    showMode(s);
   } catch (e) {
     $("dial").classList.add("cold");
     $("title").textContent = "Can't reach the radio";
     $("kind").textContent = "Is this device still on its WiFi?";
   }
 }
+
+// ---------- Mode ----------
+function showMode(s) {
+  if (modeChanges || !s.mode) return;
+  const picked = document.querySelector("input[name=mode][value=" + s.mode + "]");
+  picked.checked = true;
+  const name = picked.nextElementSibling.textContent;
+  const empty = s.sd && s.mode !== "normal" && !s.counts[name];
+  $("mode-note").textContent = modeError ||
+    (empty ? "No " + name + " songs yet. Playing the normal music until you add some under Recordings." : "");
+  $("mode-note").classList.toggle("bad", !!modeError);
+  $("mode-note").hidden = !$("mode-note").textContent;
+}
+
+document.querySelector(".modes").addEventListener("change", async e => {
+  modeChanges++;
+  modeError = "";
+  try {
+    const r = await fetch("/mode", { method: "POST", body: new URLSearchParams({ mode: e.target.value }), headers: RADIO });
+    if (!r.ok) throw new Error(await r.text());
+  } catch (err) {
+    modeError = err instanceof TypeError ? "Couldn't reach the radio to change the mode. Try again." : err.message;
+  }
+  modeChanges--;
+  refreshStatus();
+});
 
 // ---------- Home WiFi ----------
 let wifi = null;

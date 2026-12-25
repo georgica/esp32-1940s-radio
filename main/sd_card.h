@@ -31,6 +31,16 @@ esp_err_t sd_card_deinit(void);
 bool sd_card_is_mounted(void);
 
 /**
+ * @brief Ask the mounted card itself whether it's still there
+ *
+ * Reads a sector, so it also notices a card that was pulled and put back
+ * (it has lost its setup and needs mounting again).
+ *
+ * @return true if the card answers
+ */
+bool sd_card_responds(void);
+
+/**
  * @brief Get SD card size in MB
  * 
  * @return Size in MB, or 0 on error

@@ -1,12 +1,14 @@
 # What goes on the SD card
 
-Format the card as FAT32 and create four folders at the top level:
+Format the card as FAT32 and create these folders at the top level:
 
 ```
 /Music/         Songs (the bulk of the programming)
 /Commercials/   Advertisements, played every 4-5 songs
 /Skits/         Comedy, played every 10-12 songs
 /News/          Bulletins, played every 9-11 songs
+/Christmas/     Songs for Christmas mode (optional)
+/Halloween/     Songs for Halloween mode (optional)
 ```
 
 Files must be MP3. Any bitrate and sample rate works (the radio reconfigures

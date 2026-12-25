@@ -15,14 +15,34 @@ static int random_between(int min, int max) {
     return min + (int)(esp_random() % (uint32_t)(max - min + 1));
 }
 
-radio_scheduler_t* scheduler_create(playlist_t *music, playlist_t *commercials,
-                                   playlist_t *skits, playlist_t *news) {
+// The mode's songs, or the normal music while a holiday has none
+static playlist_t *current_songs(const radio_scheduler_t *sched) {
+    playlist_t *songs = sched->songs[sched->mode];
+    return songs && songs->count > 0 ? songs : sched->songs[MODE_NORMAL];
+}
+
+bool scheduler_has_songs(const radio_scheduler_t *sched) {
+    playlist_t *songs = sched ? current_songs(sched) : NULL;
+    return songs && songs->count > 0;
+}
+
+bool scheduler_set_mode(radio_scheduler_t *sched, station_mode_t mode) {
+    playlist_t *before = current_songs(sched);
+    sched->mode = mode;
+    return current_songs(sched) != before;
+}
+
+radio_scheduler_t* scheduler_create(playlist_t *const songs[MODE_COUNT], station_mode_t mode,
+                                   playlist_t *commercials, playlist_t *skits, playlist_t *news) {
     radio_scheduler_t *sched = calloc(1, sizeof(radio_scheduler_t));
     if (!sched) {
         return NULL;
     }
 
-    sched->music = music;
+    for (int i = 0; i < MODE_COUNT; i++) {
+        sched->songs[i] = songs[i];
+    }
+    sched->mode = mode;
     sched->commercials = commercials;
     sched->skits = skits;
     sched->news = news;
@@ -78,7 +98,7 @@ const char* scheduler_get_next_track(radio_scheduler_t *sched) {
         }
     }
 
-    const char *track = playlist_get_next(sched->music);
+    const char *track = playlist_get_next(current_songs(sched));
     if (track) {
         sched->last_was_break = false;
         sched->song_count++;
@@ -96,7 +116,7 @@ const char* scheduler_get_next_track(radio_scheduler_t *sched) {
 }
 
 const char* scheduler_get_boot_track(radio_scheduler_t *sched) {
-    if (!sched || !sched->music || sched->music->count == 0) {
+    if (!scheduler_has_songs(sched)) {
         return NULL;
     }
 
@@ -108,11 +128,11 @@ const char* scheduler_get_boot_track(radio_scheduler_t *sched) {
     sched->songs_since_skit = esp_random() % sched->next_skit_after;
     sched->songs_since_news = esp_random() % sched->next_news_after;
     sched->last_was_break = false;
-    return playlist_get_next(sched->music);
+    return playlist_get_next(current_songs(sched));
 }
 
 const char* scheduler_get_tune_in_track(radio_scheduler_t *sched) {
-    if (!sched || !sched->music || sched->music->count == 0) {
+    if (!scheduler_has_songs(sched)) {
         return NULL;
     }
     struct { playlist_t *playlist; int weight; int *since; const char *label; } kinds[] = {
@@ -144,5 +164,5 @@ const char* scheduler_get_tune_in_track(radio_scheduler_t *sched) {
     }
     ESP_LOGI(TAG, "Tuned in to music");
     sched->last_was_break = false;
-    return playlist_get_next(sched->music);
+    return playlist_get_next(current_songs(sched));
 }

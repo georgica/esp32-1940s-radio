@@ -21,6 +21,8 @@
 #include "ota_update.h"
 #include "knobs.h"
 #include "tuner.h"
+#include "station.h"
+#include "nvs.h"
 #include "esp_random.h"
 #include "esp_heap_caps.h"
 #include "freertos/timers.h"
@@ -33,6 +35,8 @@ static playlist_t *music_playlist = NULL;
 static playlist_t *commercials_playlist = NULL;
 static playlist_t *skits_playlist = NULL;
 static playlist_t *news_playlist = NULL;
+static playlist_t *christmas_playlist = NULL;
+static playlist_t *halloween_playlist = NULL;
 
 // Scheduler
 static radio_scheduler_t *scheduler = NULL;
@@ -42,6 +46,9 @@ static volatile bool on_air = false;
 // The scheduler is used from the audio engine (track ends) and the knob task
 // (tuning in)
 static SemaphoreHandle_t station_lock = NULL;
+
+static volatile station_mode_t station_mode = MODE_NORMAL;
+#define STATION_NAMESPACE   "station"   // NVS
 
 #define SD_RETRY_MS         5000
 #define HEALTH_CHECK_MS     5000
@@ -86,6 +93,70 @@ static void on_tune_out(void) {
     audio_player_stop();
 }
 
+static void load_mode(void) {
+    nvs_handle_t nvs;
+    uint8_t saved;
+    if (nvs_open(STATION_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return;
+    }
+    if (nvs_get_u8(nvs, "mode", &saved) == ESP_OK && saved < MODE_COUNT) {
+        station_mode = (station_mode_t)saved;
+    }
+    nvs_close(nvs);
+}
+
+static esp_err_t save_mode(void) {
+    nvs_handle_t nvs;
+    esp_err_t err = nvs_open(STATION_NAMESPACE, NVS_READWRITE, &nvs);
+    if (err != ESP_OK) {
+        return err;
+    }
+    audio_player_hold_sd_reads(true);       // NVS lives in flash
+    err = nvs_set_u8(nvs, "mode", (uint8_t)station_mode);
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    audio_player_hold_sd_reads(false);
+    nvs_close(nvs);
+    return err;
+}
+
+station_mode_t station_get_mode(void) {
+    return station_mode;
+}
+
+esp_err_t station_set_mode(station_mode_t mode) {
+    if (mode >= MODE_COUNT) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (mode == station_mode) {
+        return ESP_OK;
+    }
+    xSemaphoreTake(station_lock, portMAX_DELAY);
+    station_mode = mode;
+    bool new_songs = scheduler && scheduler_set_mode(scheduler, mode);
+    xSemaphoreGive(station_lock);
+    ESP_LOGI(TAG, "Station mode %d", (int)mode);
+    esp_err_t err = save_mode();
+
+    // Between stations the next one tuned in has the new songs anyway
+    if (!new_songs || !on_air || !tuner_on_station()) {
+        return err;
+    }
+    tuner_hold_static(true);
+    vTaskDelay(pdMS_TO_TICKS(150));         // The song sinks into the static
+    audio_player_stop();
+    vTaskDelay(pdMS_TO_TICKS(MODE_CHANGE_STATIC_MS - 150));
+    xSemaphoreTake(station_lock, portMAX_DELAY);
+    const char *track = on_air && tuner_on_station() ? scheduler_get_boot_track(scheduler) : NULL;
+    if (track) {
+        audio_player_play_from(track, tune_in_position());
+    }
+    xSemaphoreGive(station_lock);
+    tuner_hold_static(false);
+    return err;
+}
+
 // Restart before running out of internal RAM takes WiFi down with it
 static void health_check(TimerHandle_t timer) {
     static int low = 0;
@@ -107,10 +178,14 @@ static void scan_playlists(void) {
     playlist_clear(commercials_playlist);
     playlist_clear(skits_playlist);
     playlist_clear(news_playlist);
+    playlist_clear(christmas_playlist);
+    playlist_clear(halloween_playlist);
     playlist_scan_folder(music_playlist, MUSIC_FOLDER);
     playlist_scan_folder(commercials_playlist, COMMERCIALS_FOLDER);
     playlist_scan_folder(skits_playlist, SKITS_FOLDER);
     playlist_scan_folder(news_playlist, NEWS_FOLDER);
+    playlist_scan_folder(christmas_playlist, CHRISTMAS_FOLDER);
+    playlist_scan_folder(halloween_playlist, HALLOWEEN_FOLDER);
     ESP_LOGI(TAG, "=== Playlists Ready ===\n");
 }
 
@@ -140,8 +215,15 @@ static void wait_for_music(void) {
                 sd_logs(ESP_LOG_NONE);
             }
         }
-        if (sd_card_is_mounted() && music_playlist->count > 0) {
+        if (sd_card_is_mounted() && scheduler_has_songs(scheduler)) {
             return;
+        }
+        if (sd_card_is_mounted() && !sd_card_responds()) {
+            // Pulled, perhaps to be filled on a computer: mount and scan it afresh
+            ESP_LOGW(TAG, "SD card removed - waiting for it to come back");
+            sd_card_deinit();
+            warned = false;
+            continue;
         }
         if (sd_card_is_mounted() && !warned) {
             ESP_LOGE(TAG, "No MP3 files in %s - add some from the web page", MUSIC_FOLDER);
@@ -183,6 +265,7 @@ void app_main(void) {
         ret = nvs_flash_init();
     }
     ESP_ERROR_CHECK(ret);
+    load_mode();
     
     // Power on: the set warms up (hum, then static) while everything loads.
     // If loading fails the radio just keeps hissing, like a set with no station.
@@ -203,8 +286,11 @@ void app_main(void) {
     commercials_playlist = playlist_create("commercials", MAX_PLAYLIST_SIZE);
     skits_playlist = playlist_create("skits", MAX_PLAYLIST_SIZE);
     news_playlist = playlist_create("news", MAX_PLAYLIST_SIZE);
+    christmas_playlist = playlist_create("christmas", MAX_PLAYLIST_SIZE);
+    halloween_playlist = playlist_create("halloween", MAX_PLAYLIST_SIZE);
     
-    if (!music_playlist || !commercials_playlist || !skits_playlist || !news_playlist) {
+    if (!music_playlist || !commercials_playlist || !skits_playlist || !news_playlist ||
+        !christmas_playlist || !halloween_playlist) {
         ESP_LOGE(TAG, "Failed to create playlists!");
         return;
     }
@@ -228,6 +314,8 @@ void app_main(void) {
     playlists.commercials = commercials_playlist;
     playlists.skits = skits_playlist;
     playlists.news = news_playlist;
+    playlists.christmas = christmas_playlist;
+    playlists.halloween = halloween_playlist;
     
     if (http_server_start(&playlists) != ESP_OK) {
         ESP_LOGE(TAG, "HTTP server start failed!");
@@ -248,8 +336,15 @@ void app_main(void) {
         return;
     }
     
-    scheduler = scheduler_create(music_playlist, commercials_playlist,
-                                skits_playlist, news_playlist);
+    playlist_t *const songs[MODE_COUNT] = {
+        [MODE_NORMAL]    = music_playlist,
+        [MODE_CHRISTMAS] = christmas_playlist,
+        [MODE_HALLOWEEN] = halloween_playlist,
+    };
+    xSemaphoreTake(station_lock, portMAX_DELAY);    // The page may change the mode already
+    scheduler = scheduler_create(songs, station_mode, commercials_playlist,
+                                 skits_playlist, news_playlist);
+    xSemaphoreGive(station_lock);
     if (!scheduler) {
         ESP_LOGE(TAG, "Failed to create scheduler!");
         return;
@@ -260,8 +355,15 @@ void app_main(void) {
     for (;;) {
         wait_for_music();
         go_on_air();
-        while (audio_player_get_open_failures() < SD_LOST_FAILURES) {
+        while (audio_player_get_open_failures() < SD_LOST_FAILURES && scheduler_has_songs(scheduler)) {
             vTaskDelay(pdMS_TO_TICKS(1000));
+        }
+        if (audio_player_get_open_failures() < SD_LOST_FAILURES) {
+            // Only holiday songs on the card, and now in normal mode
+            ESP_LOGW(TAG, "Nothing to play in this mode");
+            on_air = false;
+            audio_player_stop();
+            continue;
         }
         ESP_LOGW(TAG, "SD card lost - waiting for it to come back");
         on_air = false;

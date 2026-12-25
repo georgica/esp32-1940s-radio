@@ -31,6 +31,11 @@ void tuner_set_position(float position);
 void tuner_tick(int elapsed_ms);
 
 /**
+ * @brief Drown the station in static (true), or let the dial decide again
+ */
+void tuner_hold_static(bool hold);
+
+/**
  * @brief On a station? Always true when the tuning knob is disabled.
  */
 bool tuner_on_station(void);

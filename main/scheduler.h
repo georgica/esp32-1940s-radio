@@ -9,8 +9,17 @@
 #include <stdbool.h>
 #include "playlist.h"
 
+// Which songs the station plays; commercials, skits and news are the same
+typedef enum {
+    MODE_NORMAL,
+    MODE_CHRISTMAS,
+    MODE_HALLOWEEN,
+    MODE_COUNT,
+} station_mode_t;
+
 typedef struct {
-    playlist_t *music;
+    playlist_t *songs[MODE_COUNT];  // songs[MODE_NORMAL] is the Music folder
+    station_mode_t mode;
     playlist_t *commercials;
     playlist_t *skits;
     playlist_t *news;
@@ -30,11 +39,26 @@ typedef struct {
 /**
  * @brief Initialize radio scheduler
  * 
- * @param playlists Pointer to playlists
+ * @param songs One song playlist per mode
+ * @param mode Mode to start in
  * @return Scheduler instance
  */
-radio_scheduler_t* scheduler_create(playlist_t *music, playlist_t *commercials,
-                                   playlist_t *skits, playlist_t *news);
+radio_scheduler_t* scheduler_create(playlist_t *const songs[MODE_COUNT], station_mode_t mode,
+                                   playlist_t *commercials, playlist_t *skits, playlist_t *news);
+
+/**
+ * @brief Change the mode
+ *
+ * A holiday with no songs yet plays the normal music.
+ *
+ * @return true if the songs come from a different playlist now
+ */
+bool scheduler_set_mode(radio_scheduler_t *scheduler, station_mode_t mode);
+
+/**
+ * @brief Is there anything to play in the current mode?
+ */
+bool scheduler_has_songs(const radio_scheduler_t *scheduler);
 
 /**
  * @brief Get next track based on scheduling rules

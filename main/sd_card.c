@@ -5,7 +5,9 @@
 
 #include "sd_card.h"
 #include "config.h"
+#include <stdlib.h>
 #include <string.h>
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_vfs_fat.h"
 #include "driver/spi_common.h"
@@ -153,6 +155,20 @@ esp_err_t sd_card_deinit(void) {
 
 bool sd_card_is_mounted(void) {
     return is_mounted;
+}
+
+bool sd_card_responds(void) {
+    if (!is_mounted || card == NULL) {
+        return false;
+    }
+    // A real read: in SPI mode sdmmc_get_status() doesn't report a missing card
+    void *sector = heap_caps_malloc(card->csd.sector_size, MALLOC_CAP_DMA);
+    if (!sector) {
+        return true;    // Can't tell; leave it mounted
+    }
+    esp_err_t ret = sdmmc_read_sectors(card, sector, 0, 1);
+    free(sector);
+    return ret == ESP_OK;
 }
 
 uint64_t sd_card_get_size_mb(void) {

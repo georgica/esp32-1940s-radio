@@ -37,7 +37,8 @@ network disappears it keeps trying in the background.
 ## Adding recordings
 
 1. Press the **Recordings** key on the cabinet.
-2. Choose the folder: Music, Commercials, Skits or News (its lamp lights up).
+2. Choose the folder: Music, Commercials, Skits, News, Christmas or
+   Halloween (its lamp lights up).
 3. Tap **Choose MP3 files** and pick one or more files.
 
 Each file shows its own progress. New recordings join the rotation straight
@@ -51,6 +52,15 @@ curl --data-binary @Song.mp3 -H "X-Radio: 1" "http://40sradio.local/upload?folde
 
 Names can be up to 120 characters and can't contain `/ \ : * ? " < > |`.
 
+## Changing the mode
+
+The Normal / Christmas / Halloween switch above the keys chooses which songs
+play ([programming.md](programming.md#modes)). From a computer:
+
+```bash
+curl -d mode=christmas -H "X-Radio: 1" http://40sradio.local/mode
+```
+
 ## SD card
 
 If the card is missing at power-on, or is pulled out while playing, the radio
@@ -63,7 +73,7 @@ An empty card works too: add music from the web page and it starts playing.
 
 **Other websites can't control the radio.** A web page open in a browser on
 your network could otherwise send requests to `40sradio.local` behind your
-back. The radio refuses any change (upload, WiFi, firmware) that doesn't carry
+back. The radio refuses any change (upload, mode, WiFi, firmware) that doesn't carry
 an `X-Radio` header, which other sites can't add, or that's addressed to a
 name other than the radio's own, which stops DNS rebinding. The radio's page,
 `ota.sh` and the curl examples here send the header.

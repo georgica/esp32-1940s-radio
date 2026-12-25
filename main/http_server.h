@@ -15,6 +15,8 @@ typedef struct {
     playlist_t *commercials;
     playlist_t *skits;
     playlist_t *news;
+    playlist_t *christmas;
+    playlist_t *halloween;
 } radio_playlists_t;
 
 /**

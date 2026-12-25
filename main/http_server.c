@@ -10,6 +10,7 @@
 #include "sd_card.h"
 #include "wifi.h"
 #include "tuner.h"
+#include "station.h"
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -173,12 +174,16 @@ static playlist_t *music(void)       { return g_playlists ? g_playlists->music :
 static playlist_t *commercials(void) { return g_playlists ? g_playlists->commercials : NULL; }
 static playlist_t *skits(void)       { return g_playlists ? g_playlists->skits : NULL; }
 static playlist_t *news(void)        { return g_playlists ? g_playlists->news : NULL; }
+static playlist_t *christmas(void)   { return g_playlists ? g_playlists->christmas : NULL; }
+static playlist_t *halloween(void)   { return g_playlists ? g_playlists->halloween : NULL; }
 
 static const folder_t folders[] = {
     { "Music",       MUSIC_FOLDER,       music },
     { "Commercials", COMMERCIALS_FOLDER, commercials },
     { "Skits",       SKITS_FOLDER,       skits },
     { "News",        NEWS_FOLDER,        news },
+    { "Christmas",   CHRISTMAS_FOLDER,   christmas },
+    { "Halloween",   HALLOWEEN_FOLDER,   halloween },
 };
 #define FOLDER_COUNT (sizeof(folders) / sizeof(folders[0]))
 
@@ -210,6 +215,36 @@ static bool valid_mp3_name(const char *name) {
 }
 
 // ---------------------------------------------------------------------------
+// Mode
+// ---------------------------------------------------------------------------
+
+static const char *const mode_names[MODE_COUNT] = {
+    [MODE_NORMAL]    = "normal",
+    [MODE_CHRISTMAS] = "christmas",
+    [MODE_HALLOWEEN] = "halloween",
+};
+
+// POST /mode  (form: mode=normal|christmas|halloween)
+static esp_err_t mode_handler(httpd_req_t *req) {
+    if (refuse_foreign(req) != ESP_OK) {
+        return ESP_FAIL;
+    }
+    char body[64], name[16];
+    if (read_body(req, body, sizeof(body)) >= 0 && form_field(body, "mode", name, sizeof(name))) {
+        for (int i = 0; i < MODE_COUNT; i++) {
+            if (strcmp(name, mode_names[i]) == 0) {
+                if (station_set_mode((station_mode_t)i) != ESP_OK) {
+                    return send_error(req, "500 Internal Server Error",
+                                      "Changed, but the radio couldn't save it for next time");
+                }
+                return httpd_resp_sendstr(req, "Changed");
+            }
+        }
+    }
+    return send_error(req, "400 Bad Request", "The mode is normal, christmas or halloween");
+}
+
+// ---------------------------------------------------------------------------
 // Page and status
 // ---------------------------------------------------------------------------
 
@@ -238,22 +273,23 @@ static esp_err_t status_handler(httpd_req_t *req) {
         }
     }
 
-    char json[720] = "{\"title\":\"";
+    char json[860] = "{\"title\":\"";
     json_str(json, sizeof(json), title);
     json_cat(json, sizeof(json), "\",\"folder\":\"");
     json_str(json, sizeof(json), folder);
     size_t n = strlen(json);
     snprintf(json + n, sizeof(json) - n,
-             "\",\"volume\":%d,\"tuning\":%.3f,\"on_station\":%s,\"audio_gaps_ms\":%lu,\"read_dry_ms\":%lu,\"buffer_ms\":%lu,\"free_internal\":%u,\"sd\":%s,\"counts\":{\"Music\":%d,\"Commercials\":%d,\"Skits\":%d,\"News\":%d}}",
+             "\",\"volume\":%d,\"tuning\":%.3f,\"on_station\":%s,\"audio_gaps_ms\":%lu,\"read_dry_ms\":%lu,\"buffer_ms\":%lu,\"free_internal\":%u,\"sd\":%s,\"mode\":\"%s\",\"counts\":{\"Music\":%d,\"Commercials\":%d,\"Skits\":%d,\"News\":%d,\"Christmas\":%d,\"Halloween\":%d}}",
              (int)(audio_player_get_volume() * 100.0f + 0.5f),
              tuner_get_position(), tuner_on_station() ? "true" : "false",
              (unsigned long)audio_player_get_gap_ms(),
              (unsigned long)audio_player_get_dry_ms(),
              (unsigned long)audio_player_buffer_ms(),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             sd_card_is_mounted() ? "true" : "false",
+             sd_card_is_mounted() ? "true" : "false", mode_names[station_get_mode()],
              playlist_count(music()), playlist_count(commercials()),
-             playlist_count(skits()), playlist_count(news()));
+             playlist_count(skits()), playlist_count(news()),
+             playlist_count(christmas()), playlist_count(halloween()));
     return send_json(req, json);
 }
 
@@ -444,9 +480,15 @@ static esp_err_t wifi_join_handler(httpd_req_t *req) {
     if (refuse_foreign(req) != ESP_OK) {
         return ESP_FAIL;
     }
-    char body[400], ssid[34], password[66];
+    // Sized for the encoded form, where a symbol takes three characters (%XX)
+    char body[400], ssid[32 * 3 + 1], password[63 * 3 + 1];
     if (read_body(req, body, sizeof(body)) < 0 || !form_field(body, "ssid", ssid, sizeof(ssid))) {
         return send_error(req, "400 Bad Request", "Choose a network");
+    }
+    // Missing means an open network; unreadable must not be taken for one
+    esp_err_t pw_err = httpd_query_key_value(body, "password", password, sizeof(password));
+    if (pw_err != ESP_OK && pw_err != ESP_ERR_NOT_FOUND) {
+        return send_error(req, "400 Bad Request", "WiFi passwords are 8 to 63 characters");
     }
     form_field(body, "password", password, sizeof(password));
     if (!ssid[0] || strlen(ssid) > 32) {
@@ -628,6 +670,7 @@ esp_err_t http_server_start(radio_playlists_t *playlists) {
         { .uri = "/",            .method = HTTP_GET,  .handler = index_handler },
         { .uri = "/status",      .method = HTTP_GET,  .handler = status_handler },
         { .uri = "/info",        .method = HTTP_GET,  .handler = info_handler },
+        { .uri = "/mode",        .method = HTTP_POST, .handler = mode_handler },
         { .uri = "/upload",      .method = HTTP_POST, .handler = upload_handler },
         { .uri = "/wifi",        .method = HTTP_GET,  .handler = wifi_status_handler },
         { .uri = "/wifi/scan",   .method = HTTP_GET,  .handler = wifi_scan_handler },
