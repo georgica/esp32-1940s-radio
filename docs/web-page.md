@@ -50,7 +50,9 @@ From a computer you can also use curl:
 curl --data-binary @Song.mp3 -H "X-Radio: 1" "http://40sradio.local/upload?folder=Music&name=Song.mp3"
 ```
 
-Names can be up to 120 characters and can't contain `/ \ : * ? " < > |`.
+SD cards can't store `/ \ : * ? " < > |` in a file name, so the page replaces or
+drops them and shortens names over 120 characters. The list shows the name each
+song is saved under.
 
 ## Changing the mode
 

@@ -570,16 +570,39 @@ function queueItem(name) {
   };
 }
 
+// The name a song is saved under: SD cards can't store / \ : * ? " < > |, and
+// the radio takes up to 120 bytes. "taken" holds the names already used in
+// this batch, so "Why?" and "Why" don't overwrite each other.
+function cardName(fileName, taken) {
+  const bytes = s => new TextEncoder().encode(s).length;
+  const stem = fileName.replace(/\.mp3$/i, "")
+    .replace(/\s*:\s+/g, " - ").replace(/[\/\\:|]/g, "-")
+    .replace(/"/g, "'").replace(/</g, "(").replace(/>/g, ")")
+    .replace(/[*?\x00-\x1f]/g, "")
+    .replace(/\s+/g, " ").replace(/^[. ]+/, "").trim() || "Song";
+  for (let n = 1; ; n++) {
+    const end = (n > 1 ? " (" + n + ")" : "") + ".mp3";
+    const chars = [...stem];
+    while (bytes(chars.join("") + end) > 120) chars.pop();
+    const name = chars.join("").trim() + end;
+    if (!taken.has(name.toLowerCase())) { taken.add(name.toLowerCase()); return name; }
+  }
+}
+
 $("mp3s").onchange = async e => {
   const files = [...e.target.files];
   e.target.value = "";
   const folder = document.querySelector("input[name=folder]:checked").value;
-  const items = files.map(f => [f, queueItem(f.name)]);
-  for (const [file, item] of items) {
-    if (!/\.mp3$/i.test(file.name)) { item.state("Not an MP3 file, skipped", true); item.done(); continue; }
+  const taken = new Set();
+  const items = files.map(f => {
+    const name = /\.mp3$/i.test(f.name) ? cardName(f.name, taken) : null;
+    return [f, name, queueItem(name || f.name)];
+  });
+  for (const [file, name, item] of items) {
+    if (!name) { item.state("Not an MP3 file, skipped", true); item.done(); continue; }
     item.state("Sending to " + folder);
     try {
-      await upload("/upload?folder=" + encodeURIComponent(folder) + "&name=" + encodeURIComponent(file.name), file, item.progress);
+      await upload("/upload?folder=" + encodeURIComponent(folder) + "&name=" + encodeURIComponent(name), file, item.progress);
       item.state("Added to " + folder);
     } catch (err) {
       item.state(err.message, true);
