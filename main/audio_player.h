@@ -47,13 +47,6 @@ esp_err_t audio_player_play_from(const char *filepath, float position);
 esp_err_t audio_player_stop(void);
 
 /**
- * @brief Check if a track is currently playing
- *
- * @return true if playing, false otherwise
- */
-bool audio_player_is_playing(void);
-
-/**
  * @brief Set volume from knob position
  *
  * @param knob 0..1 (an audio taper is applied)
@@ -100,6 +93,12 @@ void audio_player_hold_sd_reads(bool hold);
  *        ms since boot (heard as a brief fade into static)
  */
 uint32_t audio_player_get_dry_ms(void);
+
+/**
+ * @brief CPU time decoding and shaping the program takes, as a percentage of
+ *        the time it plays for (100 = can't keep up)
+ */
+uint32_t audio_player_get_load(void);
 
 /**
  * @brief Files that failed to open in a row (reset by a good open or a stop)

@@ -39,7 +39,6 @@
 #define I2S_LRCK_PIN        11
 #define I2S_DOUT_PIN        10
 #define I2S_SAMPLE_RATE     44100
-#define I2S_BITS_PER_SAMPLE 16
 
 // SD Card Configuration (SPI)
 #define SD_MISO_PIN         16

@@ -28,12 +28,13 @@
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define UPLOAD_CHUNK    8192
+#define UPLOAD_QUERY_LEN 400
 #define MAX_NAME_LEN    120         // Bytes, after decoding
+#define MAX_TIMEOUTS    5           // In a row (10 s each) before giving up on a sender
 #define OTA_SECTOR_SIZE 4096        // One flash erase per write
 
 static const char *TAG = "HTTP_SERVER";
 static httpd_handle_t server = NULL;
-static radio_playlists_t *g_playlists = NULL;
 
 // The page itself: main/web/index.html, embedded at build time
 extern const char index_html_start[] asm("_binary_index_html_start");
@@ -137,10 +138,11 @@ static int read_body(httpd_req_t *req, char *buf, size_t len) {
         return -1;
     }
     size_t got = 0;
+    int timeouts = 0;
     while (got < req->content_len) {
         int r = httpd_req_recv(req, buf + got, req->content_len - got);
-        if (r == HTTPD_SOCK_ERR_TIMEOUT) {
-            continue;
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < MAX_TIMEOUTS) {
+            continue;       // One stalled phone mustn't hold up the page for good
         }
         if (r <= 0) {
             return -1;
@@ -164,40 +166,13 @@ static bool form_field(const char *body, const char *key, char *out, size_t len)
 // Folders
 // ---------------------------------------------------------------------------
 
-typedef struct {
-    const char *name;       // As on the SD card and in the page
-    const char *path;
-    playlist_t *(*playlist)(void);
-} folder_t;
-
-static playlist_t *music(void)       { return g_playlists ? g_playlists->music : NULL; }
-static playlist_t *commercials(void) { return g_playlists ? g_playlists->commercials : NULL; }
-static playlist_t *skits(void)       { return g_playlists ? g_playlists->skits : NULL; }
-static playlist_t *news(void)        { return g_playlists ? g_playlists->news : NULL; }
-static playlist_t *christmas(void)   { return g_playlists ? g_playlists->christmas : NULL; }
-static playlist_t *halloween(void)   { return g_playlists ? g_playlists->halloween : NULL; }
-
-static const folder_t folders[] = {
-    { "Music",       MUSIC_FOLDER,       music },
-    { "Commercials", COMMERCIALS_FOLDER, commercials },
-    { "Skits",       SKITS_FOLDER,       skits },
-    { "News",        NEWS_FOLDER,        news },
-    { "Christmas",   CHRISTMAS_FOLDER,   christmas },
-    { "Halloween",   HALLOWEEN_FOLDER,   halloween },
-};
-#define FOLDER_COUNT (sizeof(folders) / sizeof(folders[0]))
-
 static const folder_t *find_folder(const char *name) {
-    for (size_t i = 0; i < FOLDER_COUNT; i++) {
-        if (strcmp(folders[i].name, name) == 0) {
-            return &folders[i];
+    for (int i = 0; i < FOLDER_COUNT; i++) {
+        if (strcmp(station_folders[i].name, name) == 0) {
+            return &station_folders[i];
         }
     }
     return NULL;
-}
-
-static int playlist_count(playlist_t *p) {
-    return p ? p->count : 0;
 }
 
 // A plain file name ending in .mp3: no folders, nothing FAT can't store
@@ -279,17 +254,23 @@ static esp_err_t status_handler(httpd_req_t *req) {
     json_str(json, sizeof(json), folder);
     size_t n = strlen(json);
     snprintf(json + n, sizeof(json) - n,
-             "\",\"volume\":%d,\"tuning\":%.3f,\"on_station\":%s,\"audio_gaps_ms\":%lu,\"read_dry_ms\":%lu,\"buffer_ms\":%lu,\"free_internal\":%u,\"sd\":%s,\"mode\":\"%s\",\"counts\":{\"Music\":%d,\"Commercials\":%d,\"Skits\":%d,\"News\":%d,\"Christmas\":%d,\"Halloween\":%d}}",
+             "\",\"volume\":%d,\"tuning\":%.3f,\"on_station\":%s,"
+             "\"audio_gaps_ms\":%lu,\"read_dry_ms\":%lu,\"buffer_ms\":%lu,\"audio_load\":%lu,"
+             "\"free_internal\":%u,\"sd\":%s,\"mode\":\"%s\",\"counts\":{",
              (int)(audio_player_get_volume() * 100.0f + 0.5f),
              tuner_get_position(), tuner_on_station() ? "true" : "false",
              (unsigned long)audio_player_get_gap_ms(),
              (unsigned long)audio_player_get_dry_ms(),
              (unsigned long)audio_player_buffer_ms(),
+             (unsigned long)audio_player_get_load(),
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
-             sd_card_is_mounted() ? "true" : "false", mode_names[station_get_mode()],
-             playlist_count(music()), playlist_count(commercials()),
-             playlist_count(skits()), playlist_count(news()),
-             playlist_count(christmas()), playlist_count(halloween()));
+             sd_card_is_mounted() ? "true" : "false", mode_names[station_get_mode()]);
+    for (int i = 0; i < FOLDER_COUNT; i++) {
+        n = strlen(json);
+        snprintf(json + n, sizeof(json) - n, "%s\"%s\":%d", i ? "," : "",
+                 station_folders[i].name, station_folders[i].playlist->count);
+    }
+    json_cat(json, sizeof(json), "}}");
     return send_json(req, json);
 }
 
@@ -311,6 +292,52 @@ static esp_err_t info_handler(httpd_req_t *req) {
 // Uploads
 // ---------------------------------------------------------------------------
 
+// Receive the body into tmp_path, then move it to path. Returns NULL, or
+// what went wrong. The caller holds the SD card.
+static const char *receive_file(httpd_req_t *req, const char *tmp_path, const char *path) {
+    char *buf = malloc(UPLOAD_CHUNK);
+    FILE *f = buf ? fopen(tmp_path, "wb") : NULL;
+    if (!f) {
+        free(buf);
+        return "Couldn't write to the SD card";
+    }
+
+    size_t remaining = req->content_len;
+    int timeouts = 0;
+    const char *error = NULL;
+    while (remaining > 0) {
+        int r = httpd_req_recv(req, buf, MIN(remaining, UPLOAD_CHUNK));
+        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < MAX_TIMEOUTS) {
+            continue;
+        }
+        if (r <= 0) {
+            error = "The upload was interrupted";
+            break;
+        }
+        timeouts = 0;
+        if (fwrite(buf, 1, r, f) != (size_t)r) {
+            error = "Writing to the SD card failed";
+            break;
+        }
+        remaining -= r;
+    }
+    free(buf);
+    if (fclose(f) != 0 && !error) {
+        error = "Writing to the SD card failed";
+    }
+
+    if (!error) {
+        remove(path);           // Replace a file of the same name
+        if (rename(tmp_path, path) != 0) {
+            error = "Couldn't save the file on the SD card";
+        }
+    }
+    if (error) {
+        remove(tmp_path);
+    }
+    return error;
+}
+
 // POST /upload?folder=Music&name=Song.mp3 with the raw file as the body
 // (the page sends it that way; so does
 //  curl --data-binary @Song.mp3 "http://40sradio.local/upload?folder=Music&name=Song.mp3")
@@ -318,7 +345,10 @@ static esp_err_t upload_handler(httpd_req_t *req) {
     if (refuse_foreign(req) != ESP_OK) {
         return ESP_FAIL;
     }
-    char query[400], folder_name[24], name[MAX_NAME_LEN * 3 + 1];
+    if (httpd_req_get_url_query_len(req) >= UPLOAD_QUERY_LEN) {
+        return send_error(req, "400 Bad Request", "The file name is too long (up to 120 characters)");
+    }
+    char query[UPLOAD_QUERY_LEN], folder_name[24], name[MAX_NAME_LEN * 3 + 1];
     if (httpd_req_get_url_query_str(req, query, sizeof(query)) != ESP_OK ||
         !form_field(query, "folder", folder_name, sizeof(folder_name)) ||
         !form_field(query, "name", name, sizeof(name))) {
@@ -359,57 +389,19 @@ static esp_err_t upload_handler(httpd_req_t *req) {
         return send_error(req, "409 Conflict", "That recording is on the air right now - try again when it ends");
     }
 
-    mkdir(folder->path, 0775);
-    FILE *f = fopen(tmp_path, "wb");
-    char *buf = malloc(UPLOAD_CHUNK);
-    if (!f || !buf) {
-        if (f) {
-            fclose(f);
-            remove(tmp_path);
-        }
-        free(buf);
-        return send_error(req, "500 Internal Server Error", "Couldn't write to the SD card");
-    }
-
     ESP_LOGI(TAG, "Receiving %s (%u KB)", path, (unsigned)(req->content_len / 1024));
-    size_t remaining = req->content_len;
-    int timeouts = 0;
-    const char *error = NULL;
-    while (remaining > 0) {
-        int r = httpd_req_recv(req, buf, MIN(remaining, UPLOAD_CHUNK));
-        if (r == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) {
-            continue;
-        }
-        if (r <= 0) {
-            error = "The upload was interrupted";
-            break;
-        }
-        timeouts = 0;
-        if (fwrite(buf, 1, r, f) != (size_t)r) {
-            error = "Writing to the SD card failed";
-            break;
-        }
-        remaining -= r;
+    if (!sd_card_acquire()) {
+        return send_error(req, "503 Service Unavailable", "No SD card - check that it's inserted");
     }
-    free(buf);
-    if (fclose(f) != 0 && !error) {
-        error = "Writing to the SD card failed";
-    }
-
-    if (!error) {
-        remove(path);           // Replace a file of the same name
-        if (rename(tmp_path, path) != 0) {
-            error = "Couldn't save the file on the SD card";
-        }
-    }
+    mkdir(folder->path, 0775);
+    const char *error = receive_file(req, tmp_path, path);
+    sd_card_release();
     if (error) {
-        remove(tmp_path);
         ESP_LOGW(TAG, "Upload of %s failed: %s", path, error);
         return send_error(req, "500 Internal Server Error", error);
     }
 
-    playlist_t *playlist = folder->playlist();
-    if (playlist && playlist_add(playlist, path) == ESP_ERR_NO_MEM) {
+    if (playlist_add(folder->playlist, path) == ESP_ERR_NO_MEM) {
         return send_error(req, "507 Insufficient Storage",
                           "Saved, but the folder already has the most recordings the radio can play");
     }
@@ -565,7 +557,7 @@ static esp_err_t ota_handler(httpd_req_t *req) {
     int timeouts = 0;
     while (remaining > 0) {
         int recv_len = httpd_req_recv(req, buf + filled, MIN(remaining, OTA_SECTOR_SIZE - filled));
-        if (recv_len == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < 5) {
+        if (recv_len == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts < MAX_TIMEOUTS) {
             continue;
         }
         if (recv_len <= 0) {
@@ -649,9 +641,7 @@ static esp_err_t ota_handler(httpd_req_t *req) {
     return ESP_OK;
 }
 
-esp_err_t http_server_start(radio_playlists_t *playlists) {
-    g_playlists = playlists;
-
+esp_err_t http_server_start(void) {
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
     config.max_uri_handlers = 12;
     config.stack_size = 8192;
@@ -685,11 +675,3 @@ esp_err_t http_server_start(radio_playlists_t *playlists) {
     ESP_LOGI(TAG, "HTTP server started");
     return ESP_OK;
 }
-
-esp_err_t http_server_stop(void) {
-    if (server) {
-        return httpd_stop(server);
-    }
-    return ESP_OK;
-}
-

@@ -125,18 +125,6 @@ playlist_t* playlist_create(const char *name, uint16_t max_capacity) {
     return playlist;
 }
 
-void playlist_destroy(playlist_t *playlist) {
-    if (!playlist) return;
-
-    for (uint16_t i = 0; i < playlist->count; i++) {
-        free(playlist->files[i]);
-    }
-    free(playlist->files);
-    free(playlist->hashes);
-    vSemaphoreDelete(playlist->lock);
-    free(playlist);
-}
-
 static bool add_locked(playlist_t *playlist, const char *path) {
     // Hundreds of paths: keep them in PSRAM, internal RAM is needed for WiFi
     size_t len = strlen(path) + 1;

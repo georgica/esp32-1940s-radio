@@ -159,10 +159,6 @@ void ota_abort_update(void) {
     }
 }
 
-bool ota_is_active(void) {
-    return ota_active;
-}
-
 const char* ota_get_version(void) {
     return version_str;
 }

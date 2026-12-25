@@ -31,6 +31,14 @@ esp_err_t sd_card_deinit(void);
 bool sd_card_is_mounted(void);
 
 /**
+ * @brief Keep the card mounted while files on it are written
+ *
+ * @return false if there's no card; otherwise call sd_card_release() after
+ */
+bool sd_card_acquire(void);
+void sd_card_release(void);
+
+/**
  * @brief Ask the mounted card itself whether it's still there
  *
  * Reads a sector, so it also notices a card that was pulled and put back

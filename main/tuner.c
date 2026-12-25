@@ -23,7 +23,7 @@ static void (*tune_in_cb)(void) = NULL;
 static void (*tune_out_cb)(void) = NULL;
 static volatile float position = 0.5f;
 static volatile float detune = 0.0f;
-static volatile bool on_station = !TUNING_KNOB_ENABLED;
+static volatile bool on_station = true;     // And stays so if the knob is missing or broken
 static bool changed = false;
 static volatile bool static_held = false;
 
@@ -62,7 +62,7 @@ void tuner_set_position(float pos) {
     changed = true;
 }
 
-void tuner_tick(int elapsed_ms) {
+void tuner_tick(void) {
     if (!TUNING_KNOB_ENABLED || !changed) {
         return;
     }

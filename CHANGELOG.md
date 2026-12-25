@@ -5,6 +5,24 @@ All notable changes to 40s Radio will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-12-25
+
+### Changed
+- The MP3 decoder and the sound model are compiled for speed (`-O2`); they
+  were built for debugging. `/status` shows the share of CPU time they take
+  (`audio_load`)
+- The web page only polls the radio while it's visible, and no longer makes
+  screen readers repeat the title
+- Internal tidying: one table of folders, simpler SD card code, dead code gone
+
+### Fixed
+- Pulling the SD card during an upload could crash the radio
+- A phone dropping out while changing the WiFi or mode could hold up the web
+  page for good
+- With a missing or faulty tuning knob the radio stayed on static; it now
+  stays on the station
+- `ota.sh` reported a failed update when only the radio's last reply was lost
+
 ## [1.6.0] - 2026-12-25
 
 ### Added

@@ -325,7 +325,6 @@ const $ = id => document.getElementById(id);
 const RADIO = { "X-Radio": "1" };
 const KIND = { Music: "Music", Commercials: "A word from our sponsor", Skits: "Comedy", News: "The news",
                Christmas: "Christmas music", Halloween: "Halloween music" };
-let sdOk = true;
 let modeChanges = 0;    // On their way to the radio; the switch waits for them
 let modeError = "";
 
@@ -335,41 +334,61 @@ async function getJSON(url) {
   return r.json();
 }
 
+// Only touch what changed: a screen reader announces every rewrite
+function setText(id, text) {
+  if ($(id).textContent !== text) $(id).textContent = text;
+}
+
+// Ask the radio again some time after each answer, and only while someone is looking
+function poll(refresh, ms) {
+  let timer, busy = false;
+  const tick = async () => {
+    clearTimeout(timer);
+    if (document.hidden || busy) return;
+    busy = true;
+    // An answer lost in a restart never comes; stop waiting for it
+    await Promise.race([refresh(), new Promise(r => setTimeout(r, 10000))]);
+    busy = false;
+    timer = setTimeout(tick, ms);
+  };
+  document.addEventListener("visibilitychange", tick);
+  tick();
+}
+
 // ---------- On the air ----------
 async function refreshStatus() {
   try {
     const s = await getJSON("/status");
-    sdOk = s.sd;
     $("dial").classList.toggle("cold", !s.title);
     if (s.tuning >= 0) {
       // The needle follows the tuning knob
       document.querySelector(".needle").style.left = (2 + s.tuning * 96) + "%";
     }
     if (s.title) {
-      $("title").textContent = s.title;
-      $("kind").textContent = KIND[s.folder] || s.folder;
+      setText("title", s.title);
+      setText("kind", KIND[s.folder] || s.folder);
     } else if (!s.on_station) {
-      $("title").textContent = "Between stations";
-      $("kind").textContent = "Turn the tuning knob to find one";
+      setText("title", "Between stations");
+      setText("kind", "Turn the tuning knob to find one");
     } else if (!s.sd) {
-      $("title").textContent = "No station";
-      $("kind").textContent = "Waiting for the SD card";
+      setText("title", "No station");
+      setText("kind", "Waiting for the SD card");
     } else {
-      $("title").textContent = "Station break";
-      $("kind").innerHTML = "&nbsp;";
+      setText("title", "Station break");
+      setText("kind", "\u00a0");
     }
-    $("volume").textContent = s.volume + "%";
+    setText("volume", s.volume + "%");
     $("knob").style.setProperty("--turn", (s.volume * 2.7 - 135) + "deg");
     for (const k in s.counts) {
       const n = s.counts[k];
-      $("n-" + k).textContent = n === 1 ? "1 recording" : n + " recordings";
+      setText("n-" + k, n === 1 ? "1 recording" : n + " recordings");
     }
     $("sd-missing").hidden = s.sd;
     showMode(s);
   } catch (e) {
     $("dial").classList.add("cold");
-    $("title").textContent = "Can't reach the radio";
-    $("kind").textContent = "Is this device still on its WiFi?";
+    setText("title", "Can't reach the radio");
+    setText("kind", "Is this device still on its WiFi?");
   }
 }
 
@@ -636,9 +655,9 @@ if (fromHash) {
   requestAnimationFrame(() => window.scrollTo(0, 0));
 }
 
-refreshStatus(); refreshWifi(); refreshInfo();
-setInterval(refreshStatus, 700);
-setInterval(refreshWifi, 4000);
+refreshInfo();
+poll(refreshStatus, 700);
+poll(refreshWifi, 4000);
 </script>
 </body>
 </html>

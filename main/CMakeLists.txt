@@ -26,3 +26,6 @@ idf_component_register(
         esp_timer
 )
 
+# The audio runs for every sample: build it for speed even in a debug build
+set_source_files_properties(audio_player.c radio_dsp.c PROPERTIES COMPILE_OPTIONS "-O2")
+

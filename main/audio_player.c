@@ -17,6 +17,7 @@
 #include "esp_heap_caps.h"
 #include "esp_random.h"
 #include "esp_task_wdt.h"
+#include "esp_timer.h"
 #include "driver/i2s_std.h"
 
 #define MINIMP3_IMPLEMENTATION
@@ -77,6 +78,8 @@ typedef struct {
 } audio_engine_t;
 
 static audio_engine_t engine = {0};
+static TaskHandle_t engine_handle = NULL;
+
 // Output buffer accounting, in frames: the engine counts what it queues, the
 // I2S interrupt counts what the DMA plays. The difference is the buffer level.
 #define FRAME_BYTES             (2 * sizeof(int16_t))
@@ -293,6 +296,22 @@ static int decode_frame(mp3dec_frame_info_t *info) {
 // Engine task
 // ---------------------------------------------------------------------------
 
+// How hard the engine works: time spent decoding and shaping each second of
+// program, as a percentage of that second (100 = can't keep up)
+static volatile uint32_t load_percent = 0;
+
+static void count_load(int64_t busy_us, int samples) {
+    static int64_t busy = 0;
+    static uint32_t counted = 0;
+    busy += busy_us;
+    counted += samples;
+    if (counted >= engine.sample_rate) {
+        load_percent = (uint32_t)(busy * engine.sample_rate / counted / 10000);
+        busy = 0;
+        counted = 0;
+    }
+}
+
 static void handle_command(const audio_cmd_t *cmd) {
     switch (cmd->type) {
     case CMD_PLAY:
@@ -323,6 +342,7 @@ static void engine_task(void *arg) {
 
         if (engine.file && engine.gap_samples == 0) {
             mp3dec_frame_info_t info;
+            int64_t started = esp_timer_get_time();
             int samples = decode_frame(&info);
             if (samples < 0) {
                 // The card is slow and the read-ahead ran dry: the signal
@@ -347,6 +367,7 @@ static void engine_task(void *arg) {
                 }
 
                 radio_dsp_process(&engine.dsp, engine.pcm_buf, engine.pcm_buf, samples);
+                count_load(esp_timer_get_time() - started, samples);
                 write_mono(engine.pcm_buf, samples);
                 continue;
             }
@@ -436,7 +457,7 @@ esp_err_t audio_player_init(void) {
 
     // Core 1 keeps audio away from WiFi (core 0)
     BaseType_t ret = xTaskCreatePinnedToCore(engine_task, "audio_engine", ENGINE_STACK_SIZE,
-                                             NULL, 10, NULL, 1);
+                                             NULL, 10, &engine_handle, 1);
     // The reader shares core 0 with WiFi; it only waits on the SD card
     if (ret == pdPASS) {
         ret = xTaskCreatePinnedToCore(reader_task, "audio_reader", READER_STACK_SIZE,
@@ -451,6 +472,16 @@ esp_err_t audio_player_init(void) {
     return ESP_OK;
 }
 
+static esp_err_t send_command(const audio_cmd_t *cmd) {
+    // The engine empties the queue itself, so it must never wait for room
+    TickType_t wait = xTaskGetCurrentTaskHandle() == engine_handle ? 0 : pdMS_TO_TICKS(1000);
+    if (xQueueSend(engine.queue, cmd, wait) != pdTRUE) {
+        ESP_LOGE(TAG, "Audio command queue full");
+        return ESP_ERR_TIMEOUT;
+    }
+    return ESP_OK;
+}
+
 esp_err_t audio_player_play_from(const char *filepath, float position) {
     if (!filepath || strlen(filepath) >= MAX_FILENAME_LEN) {
         return ESP_ERR_INVALID_ARG;
@@ -460,11 +491,7 @@ esp_err_t audio_player_play_from(const char *filepath, float position) {
         .start_pos = position < 0.0f ? 0.0f : (position > 0.95f ? 0.95f : position),
     };
     strcpy(cmd.path, filepath);
-    if (xQueueSend(engine.queue, &cmd, pdMS_TO_TICKS(1000)) != pdTRUE) {
-        ESP_LOGE(TAG, "Audio command queue full");
-        return ESP_ERR_TIMEOUT;
-    }
-    return ESP_OK;
+    return send_command(&cmd);
 }
 
 esp_err_t audio_player_play(const char *filepath) {
@@ -473,11 +500,7 @@ esp_err_t audio_player_play(const char *filepath) {
 
 esp_err_t audio_player_stop(void) {
     audio_cmd_t cmd = { .type = CMD_STOP };
-    return xQueueSend(engine.queue, &cmd, pdMS_TO_TICKS(1000)) == pdTRUE ? ESP_OK : ESP_ERR_TIMEOUT;
-}
-
-bool audio_player_is_playing(void) {
-    return engine.file != NULL;
+    return send_command(&cmd);
 }
 
 void audio_player_set_volume(float knob) {
@@ -517,6 +540,10 @@ void audio_player_hold_sd_reads(bool hold) {
     } else {
         xSemaphoreGive(engine.file_lock);
     }
+}
+
+uint32_t audio_player_get_load(void) {
+    return load_percent;
 }
 
 uint32_t audio_player_get_dry_ms(void) {

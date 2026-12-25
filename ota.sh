@@ -69,14 +69,21 @@ echo "  Running: $OLD_VERSION"
 
 SIZE=$(stat -c %s "$BIN")
 echo "→ Uploading $BIN ($((SIZE / 1024)) KB)..."
-if ! RESULT=$(curl -s --show-error --fail-with-body --max-time 300 \
+CURL_EXIT=0
+RESULT=$(curl -s --show-error --fail-with-body --max-time 300 \
         -H "Content-Type: application/octet-stream" -H "X-Radio: 1" \
-        --data-binary @"$BIN" "http://$RADIO/ota"); then
-    echo "✗ Upload failed: $RESULT"
-    echo "  The radio is still running $OLD_VERSION."
+        --data-binary @"$BIN" "http://$RADIO/ota") || CURL_EXIT=$?
+if [ "$CURL_EXIT" -eq 22 ]; then
+    echo "✗ The radio refused it: $RESULT"
+    echo "  It's still running $OLD_VERSION."
     exit 1
+elif [ "$CURL_EXIT" -ne 0 ]; then
+    # The radio restarts right after replying, so the reply can get lost;
+    # the version it comes back with settles it
+    echo "  The connection dropped. Checking whether the update went in..."
+else
+    echo "  $RESULT"
 fi
-echo "  $RESULT"
 
 echo "→ Waiting for the radio to restart (your WiFi may reconnect)..."
 sleep 5

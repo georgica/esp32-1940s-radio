@@ -87,7 +87,7 @@ static void knob_task(void *arg) {
         if (TUNING_KNOB_ENABLED && update(&tuning)) {
             tuner_set_position(tuning.applied);
         }
-        tuner_tick(KNOB_POLL_MS);
+        tuner_tick();
         vTaskDelay(pdMS_TO_TICKS(KNOB_POLL_MS));
     }
 }

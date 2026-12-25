@@ -243,7 +243,7 @@ esp_err_t wifi_init(void) {
 }
 
 esp_err_t wifi_join_home(const char *ssid, const char *password) {
-    if (!ssid || !ssid[0] || strlen(ssid) > 32 || !password || strlen(password) > 64) {
+    if (!ssid || !ssid[0] || strlen(ssid) > 32 || !password || strlen(password) > 63) {
         return ESP_ERR_INVALID_ARG;
     }
     size_t plen = strlen(password);

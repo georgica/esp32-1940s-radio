@@ -48,8 +48,6 @@ esp_err_t ota_end_update(bool activate);
  */
 void ota_abort_update(void);
 
-bool ota_is_active(void);
-
 /**
  * @brief Version string, e.g. "1.1.0 (3f2a9c1d)" - the hash identifies the exact build
  */

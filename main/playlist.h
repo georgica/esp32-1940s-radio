@@ -39,11 +39,6 @@ typedef struct {
 playlist_t* playlist_create(const char *name, uint16_t max_capacity);
 
 /**
- * @brief Free playlist memory
- */
-void playlist_destroy(playlist_t *playlist);
-
-/**
  * @brief Scan folder and add MP3 files to playlist
  *
  * @param playlist Playlist to populate

@@ -28,7 +28,7 @@ void tuner_set_position(float position);
 /**
  * @brief Call regularly (from the knob task); tunes in and out
  */
-void tuner_tick(int elapsed_ms);
+void tuner_tick(void);
 
 /**
  * @brief Drown the station in static (true), or let the dial decide again

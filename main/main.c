@@ -30,15 +30,15 @@
 
 static const char *TAG = "MAIN";
 
-// Global playlists
-static playlist_t *music_playlist = NULL;
-static playlist_t *commercials_playlist = NULL;
-static playlist_t *skits_playlist = NULL;
-static playlist_t *news_playlist = NULL;
-static playlist_t *christmas_playlist = NULL;
-static playlist_t *halloween_playlist = NULL;
+folder_t station_folders[FOLDER_COUNT] = {
+    [FOLDER_MUSIC]       = { "Music",       MUSIC_FOLDER,       "music" },
+    [FOLDER_COMMERCIALS] = { "Commercials", COMMERCIALS_FOLDER, "commercials" },
+    [FOLDER_SKITS]       = { "Skits",       SKITS_FOLDER,       "skits" },
+    [FOLDER_NEWS]        = { "News",        NEWS_FOLDER,        "news" },
+    [FOLDER_CHRISTMAS]   = { "Christmas",   CHRISTMAS_FOLDER,   "christmas" },
+    [FOLDER_HALLOWEEN]   = { "Halloween",   HALLOWEEN_FOLDER,   "halloween" },
+};
 
-// Scheduler
 static radio_scheduler_t *scheduler = NULL;
 
 // Off while the SD card is missing, so the station stops trying to play
@@ -58,17 +58,12 @@ static volatile station_mode_t station_mode = MODE_NORMAL;
 
 // Track playback callback
 static void on_track_finished(void) {
-    if (!on_air || !tuner_on_station()) {
-        return;
-    }
-    ESP_LOGI(TAG, "Track finished - selecting next...");
-    
     xSemaphoreTake(station_lock, portMAX_DELAY);
-    const char *next_track = scheduler_get_next_track(scheduler);
-    if (next_track) {
-        audio_player_play(next_track);
-    } else {
-        ESP_LOGW(TAG, "No next track available");
+    if (on_air && tuner_on_station()) {
+        const char *next_track = scheduler_get_next_track(scheduler);
+        if (next_track) {
+            audio_player_play(next_track);
+        }
     }
     xSemaphoreGive(station_lock);
 }
@@ -174,18 +169,15 @@ static void health_check(TimerHandle_t timer) {
 
 static void scan_playlists(void) {
     ESP_LOGI(TAG, "=== Building Playlists ===");
-    playlist_clear(music_playlist);
-    playlist_clear(commercials_playlist);
-    playlist_clear(skits_playlist);
-    playlist_clear(news_playlist);
-    playlist_clear(christmas_playlist);
-    playlist_clear(halloween_playlist);
-    playlist_scan_folder(music_playlist, MUSIC_FOLDER);
-    playlist_scan_folder(commercials_playlist, COMMERCIALS_FOLDER);
-    playlist_scan_folder(skits_playlist, SKITS_FOLDER);
-    playlist_scan_folder(news_playlist, NEWS_FOLDER);
-    playlist_scan_folder(christmas_playlist, CHRISTMAS_FOLDER);
-    playlist_scan_folder(halloween_playlist, HALLOWEEN_FOLDER);
+    // A path picked by the scheduler must stay valid until it's queued
+    xSemaphoreTake(station_lock, portMAX_DELAY);
+    for (int i = 0; i < FOLDER_COUNT; i++) {
+        playlist_clear(station_folders[i].playlist);
+    }
+    xSemaphoreGive(station_lock);
+    for (int i = 0; i < FOLDER_COUNT; i++) {
+        playlist_scan_folder(station_folders[i].playlist, station_folders[i].path);
+    }
     ESP_LOGI(TAG, "=== Playlists Ready ===\n");
 }
 
@@ -249,6 +241,13 @@ static void go_on_air(void) {
     xSemaphoreGive(station_lock);
 }
 
+static void go_off_air(void) {
+    xSemaphoreTake(station_lock, portMAX_DELAY);
+    on_air = false;
+    xSemaphoreGive(station_lock);
+    audio_player_stop();
+}
+
 void app_main(void) {
     ESP_LOGI(TAG, "========================================");
     ESP_LOGI(TAG, "   40s RADIO - ESP-IDF");
@@ -282,17 +281,13 @@ void app_main(void) {
         ESP_LOGE(TAG, "Audio engine initialization failed!");
     }
     
-    music_playlist = playlist_create("music", MAX_PLAYLIST_SIZE);
-    commercials_playlist = playlist_create("commercials", MAX_PLAYLIST_SIZE);
-    skits_playlist = playlist_create("skits", MAX_PLAYLIST_SIZE);
-    news_playlist = playlist_create("news", MAX_PLAYLIST_SIZE);
-    christmas_playlist = playlist_create("christmas", MAX_PLAYLIST_SIZE);
-    halloween_playlist = playlist_create("halloween", MAX_PLAYLIST_SIZE);
-    
-    if (!music_playlist || !commercials_playlist || !skits_playlist || !news_playlist ||
-        !christmas_playlist || !halloween_playlist) {
-        ESP_LOGE(TAG, "Failed to create playlists!");
-        return;
+    for (int i = 0; i < FOLDER_COUNT; i++) {
+        folder_t *folder = &station_folders[i];
+        folder->playlist = playlist_create(folder->history_key, MAX_PLAYLIST_SIZE);
+        if (!folder->playlist) {
+            ESP_LOGE(TAG, "Failed to create playlists!");
+            return;
+        }
     }
     
     // WiFi + web server come up first, so firmware updates stay possible
@@ -309,15 +304,7 @@ void app_main(void) {
     ESP_LOGI(TAG, "[WIFI] On the home network: http://%s.local\n", WIFI_HOSTNAME);
     
     ESP_LOGI(TAG, "[HTTP] Starting web server...");
-    static radio_playlists_t playlists;
-    playlists.music = music_playlist;
-    playlists.commercials = commercials_playlist;
-    playlists.skits = skits_playlist;
-    playlists.news = news_playlist;
-    playlists.christmas = christmas_playlist;
-    playlists.halloween = halloween_playlist;
-    
-    if (http_server_start(&playlists) != ESP_OK) {
+    if (http_server_start() != ESP_OK) {
         ESP_LOGE(TAG, "HTTP server start failed!");
         return;
     }
@@ -337,13 +324,15 @@ void app_main(void) {
     }
     
     playlist_t *const songs[MODE_COUNT] = {
-        [MODE_NORMAL]    = music_playlist,
-        [MODE_CHRISTMAS] = christmas_playlist,
-        [MODE_HALLOWEEN] = halloween_playlist,
+        [MODE_NORMAL]    = station_folders[FOLDER_MUSIC].playlist,
+        [MODE_CHRISTMAS] = station_folders[FOLDER_CHRISTMAS].playlist,
+        [MODE_HALLOWEEN] = station_folders[FOLDER_HALLOWEEN].playlist,
     };
     xSemaphoreTake(station_lock, portMAX_DELAY);    // The page may change the mode already
-    scheduler = scheduler_create(songs, station_mode, commercials_playlist,
-                                 skits_playlist, news_playlist);
+    scheduler = scheduler_create(songs, station_mode,
+                                 station_folders[FOLDER_COMMERCIALS].playlist,
+                                 station_folders[FOLDER_SKITS].playlist,
+                                 station_folders[FOLDER_NEWS].playlist);
     xSemaphoreGive(station_lock);
     if (!scheduler) {
         ESP_LOGE(TAG, "Failed to create scheduler!");
@@ -358,16 +347,14 @@ void app_main(void) {
         while (audio_player_get_open_failures() < SD_LOST_FAILURES && scheduler_has_songs(scheduler)) {
             vTaskDelay(pdMS_TO_TICKS(1000));
         }
-        if (audio_player_get_open_failures() < SD_LOST_FAILURES) {
+        bool card_lost = audio_player_get_open_failures() >= SD_LOST_FAILURES;
+        go_off_air();
+        if (!card_lost) {
             // Only holiday songs on the card, and now in normal mode
             ESP_LOGW(TAG, "Nothing to play in this mode");
-            on_air = false;
-            audio_player_stop();
             continue;
         }
         ESP_LOGW(TAG, "SD card lost - waiting for it to come back");
-        on_air = false;
-        audio_player_stop();
         vTaskDelay(pdMS_TO_TICKS(1000));    // Let the engine close its file
         sd_card_deinit();
     }

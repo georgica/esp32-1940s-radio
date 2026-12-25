@@ -1,5 +1,2 @@
-idf_component_register(
-    SRCS "minimp3_wrapper.c"
-    INCLUDE_DIRS "."
-)
-
+# Header-only; audio_player.c compiles the implementation
+idf_component_register(INCLUDE_DIRS ".")
