@@ -589,7 +589,10 @@ function cardName(fileName, taken) {
   }
 }
 
-$("mp3s").onchange = async e => {
+// The radio takes one file at a time, so every pick joins the same queue
+let sending = Promise.resolve();
+
+$("mp3s").onchange = e => {
   const files = [...e.target.files];
   e.target.value = "";
   const folder = document.querySelector("input[name=folder]:checked").value;
@@ -598,6 +601,10 @@ $("mp3s").onchange = async e => {
     const name = /\.mp3$/i.test(f.name) ? cardName(f.name, taken) : null;
     return [f, name, queueItem(name || f.name)];
   });
+  sending = sending.then(() => sendAll(items, folder));
+};
+
+async function sendAll(items, folder) {
   for (const [file, name, item] of items) {
     if (!name) { item.state("Not an MP3 file, skipped", true); item.done(); continue; }
     item.state("Sending to " + folder);
@@ -610,7 +617,7 @@ $("mp3s").onchange = async e => {
     item.done();
   }
   refreshStatus();
-};
+}
 
 // ---------- Firmware ----------
 async function refreshInfo() {

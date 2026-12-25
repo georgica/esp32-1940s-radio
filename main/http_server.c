@@ -225,6 +225,8 @@ static esp_err_t mode_handler(httpd_req_t *req) {
 
 static esp_err_t index_handler(httpd_req_t *req) {
     httpd_resp_set_type(req, "text/html; charset=utf-8");
+    // Without this, browsers may keep showing the old page after an update
+    httpd_resp_set_hdr(req, "Cache-Control", "no-store");
     return httpd_resp_sendstr(req, index_html_start);
 }
 
