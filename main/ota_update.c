@@ -15,6 +15,10 @@
 #include "esp_system.h"
 #include "esp_task_wdt.h"
 #include "esp_attr.h"
+#include "esp_debug_helpers.h"
+#include "esp_cpu_utils.h"
+#include "esp_private/panic_internal.h"
+#include "xtensa_context.h"
 #include "audio_player.h"
 
 static const char *TAG = "OTA";
@@ -199,6 +203,46 @@ const char* ota_get_hang_note(void) {
     }
     hang_note[sizeof(hang_note) - 1] = '\0';
     return hang_note;
+}
+
+// Where the radio crashed, kept across the restart. The addresses can be looked
+// up with addr2line in the .elf of the version named in the note
+#define CRASH_NOTE_MAGIC 0x43524153
+#define CRASH_NOTE_DEPTH 8
+static RTC_NOINIT_ATTR uint32_t crash_note_magic;
+static RTC_NOINIT_ATTR char crash_note[256];
+
+extern char *g_panic_abort_details;
+void __real_esp_panic_handler(panic_info_t *info);
+
+// Linked in ahead of ESP-IDF's own handler (--wrap in CMakeLists.txt)
+void __wrap_esp_panic_handler(panic_info_t *info) {
+    TaskHandle_t task = xTaskGetCurrentTaskHandleForCore(info->core);
+    const char *why = g_panic_abort_details && g_panic_abort_details[0] ? g_panic_abort_details : info->reason;
+    crash_note_magic = 0;
+    int n = snprintf(crash_note, sizeof(crash_note), "%s, task %s: %.80s at",
+                     version_str, task ? pcTaskGetName(task) : "?", why ? why : "?");
+    const XtExcFrame *regs = info->frame;
+    if (regs) {
+        esp_backtrace_frame_t frame = { .pc = regs->pc, .sp = regs->a1, .next_pc = regs->a0, .exc_frame = regs };
+        for (int i = 0; i < CRASH_NOTE_DEPTH && n > 0 && n < (int)sizeof(crash_note); i++) {
+            n += snprintf(crash_note + n, sizeof(crash_note) - n, " %08lx",
+                          (unsigned long)esp_cpu_process_stack_pc(frame.pc));
+            if (frame.next_pc == 0 || !esp_backtrace_get_next_frame(&frame)) {
+                break;
+            }
+        }
+    }
+    crash_note_magic = CRASH_NOTE_MAGIC;
+    __real_esp_panic_handler(info);
+}
+
+const char* ota_get_crash_note(void) {
+    if (crash_note_magic != CRASH_NOTE_MAGIC) {
+        return "";
+    }
+    crash_note[sizeof(crash_note) - 1] = '\0';
+    return crash_note;
 }
 
 const char* ota_get_last_restart(void) {

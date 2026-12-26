@@ -3,6 +3,8 @@ CONFIG_IDF_TARGET="esp32s3"
 
 # Main task stack size
 CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# Timers confirm an update (flash writes) and rejoin WiFi; that needs over 2048
+CONFIG_FREERTOS_TIMER_TASK_STACK_DEPTH=4096
 
 # PSRAM
 CONFIG_SPIRAM=y

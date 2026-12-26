@@ -26,6 +26,9 @@ idf_component_register(
         esp_timer
 )
 
+# Note where a crash happened before restarting (see ota_update.c)
+target_link_libraries(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=esp_panic_handler")
+
 # The audio runs for every sample: build it for speed even in a debug build
 set_source_files_properties(audio_player.c radio_dsp.c PROPERTIES COMPILE_OPTIONS "-O2")
 

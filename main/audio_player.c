@@ -86,6 +86,7 @@ static TaskHandle_t engine_handle = NULL;
 static volatile uint32_t frames_queued = 0;
 static volatile uint32_t frames_played = 0;
 static volatile uint32_t frames_starved = 0;    // Played as silence: audible gaps
+static volatile uint32_t replay_buffers = 0;    // Left over from before a restart
 static portMUX_TYPE current_lock = portMUX_INITIALIZER_UNLOCKED;
 
 static void set_current(const char *path) {
@@ -108,7 +109,10 @@ static void set_sample_rate(uint32_t rate) {
     i2s_std_clk_config_t clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(rate);
     i2s_channel_disable(engine.tx_handle);
     esp_err_t ret = i2s_channel_reconfig_std_clock(engine.tx_handle, &clk_cfg);
-    frames_played = frames_queued;      // Whatever was buffered is gone
+    // The driver keeps its buffers and plays them all once more, from the first:
+    // the output restarts full, whatever they hold
+    frames_played = frames_queued - I2S_DMA_BUF_COUNT * I2S_DMA_BUF_LEN;
+    replay_buffers = I2S_DMA_BUF_COUNT;
     i2s_channel_enable(engine.tx_handle);
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "I2S clock reconfig failed: %s", esp_err_to_name(ret));
@@ -126,6 +130,11 @@ static void set_sample_rate(uint32_t rate) {
 static bool IRAM_ATTR on_sent(i2s_chan_handle_t handle, i2s_event_data_t *event, void *ctx) {
     const uint32_t *frame = event->dma_buf;
     uint32_t frames = event->size / FRAME_BYTES;
+    if (replay_buffers) {
+        replay_buffers--;
+        frames_played += frames;
+        return false;
+    }
     for (uint32_t i = 0; i < frames; i++) {
         if (frame[i]) {
             frames_played += frames;

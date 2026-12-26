@@ -18,6 +18,7 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include "freertos/FreeRTOS.h"
+#include "freertos/timers.h"
 #include "freertos/task.h"
 #include "esp_log.h"
 #include "esp_http_server.h"
@@ -281,11 +282,14 @@ static esp_err_t info_handler(httpd_req_t *req) {
     char partition_info[128];
     ota_get_partition_info(partition_info, sizeof(partition_info));
 
-    char json[512];
+    char json[1024];
     snprintf(json, sizeof(json),
-             "{\"version\":\"%s\",\"state\":\"%s\",\"partition\":\"%s\",\"last_restart\":\"%s\",\"last_hang\":\"",
-             ota_get_version(), ota_get_state(), partition_info, ota_get_last_restart());
+             "{\"version\":\"%s\",\"state\":\"%s\",\"partition\":\"%s\",\"last_restart\":\"%s\",\"timer_stack_free\":%u,\"last_hang\":\"",
+             ota_get_version(), ota_get_state(), partition_info, ota_get_last_restart(),
+             (unsigned)uxTaskGetStackHighWaterMark(xTimerGetTimerDaemonTaskHandle()));
     json_str(json, sizeof(json), ota_get_hang_note());
+    json_cat(json, sizeof(json), "\",\"last_crash\":\"");
+    json_str(json, sizeof(json), ota_get_crash_note());
     json_cat(json, sizeof(json), "\"}");
     return send_json(req, json);
 }

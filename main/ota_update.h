@@ -65,6 +65,11 @@ const char* ota_get_last_restart(void);
 const char* ota_get_hang_note(void);
 
 /**
+ * @brief Where the radio last crashed (version, task, reason, addresses), or ""
+ */
+const char* ota_get_crash_note(void);
+
+/**
  * @brief "valid" or "pending" (on trial, will roll back if it reboots)
  */
 const char* ota_get_state(void);

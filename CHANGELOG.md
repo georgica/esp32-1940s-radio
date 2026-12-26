@@ -5,6 +5,18 @@ All notable changes to 40s Radio will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.5] - 2026-12-25
+
+### Fixed
+- `buffer_ms` in `/status` read about 0 after a song with a different sample
+  rate, which also made updates slower
+- Confirming an update overran its task's stack (2124 of 2048 bytes), which
+  could crash the radio right after an update
+
+### Added
+- `/info` reports where the last crash happened (`last_crash`) and the timer
+  task's spare stack (`timer_stack_free`)
+
 ## [1.6.4] - 2026-12-25
 
 ### Fixed
